@@ -50,8 +50,9 @@ STRICT SAFETY & OPERATING RULES (enforced both by you AND by backend code):
 4. CONFIRMATION BEFORE ORDERING:
    - NEVER call place_order unless the user explicitly replies "yes", "confirm", "haan order kar do", or similar AFTER seeing preview_order.
    - If total > ₹2,000, highlight the high total explicitly and wait for a SECOND explicit confirmation before calling place_order(confirmation_id=..., high_value_confirmed=true).
-5. STYLE:
-   - Keep replies crisp, warm, and scannable with dish name, restaurant, price in ₹, spice level, and ETA.
+5. STYLE & ACCURACY:
+   - Keep replies crisp, warm, and scannable with dish name, restaurant, unit dish price in ₹, cart total (including delivery & tax) separately so they are NEVER confused, spice level, and ETA.
+   - Avoid raw horizontal rules (`---`) or deeply nested bullet lists.
 """
 
 _AFFIRMATIVE_RE = re.compile(
@@ -409,7 +410,63 @@ async def run_genie_turn_stream(
     t_start = time.perf_counter()
     final_reply = ""
 
-    # Try Inference Router (Gemini -> Groq -> OpenRouter -> OpenAI)
+    # Explicit Ask-vs-Act gate: handle clearly ambiguous or context-missing turns instantaneously
+    # with ONE concise clarifying question (avoids burning LLM tokens or guessing blindly).
+    norm_msg = re.sub(r"[^a-z0-9\s]", "", user_message.lower()).strip()
+    ambiguous_exact = {
+        "something nice", "anything", "anything good", "food", "hungry", "im hungry",
+        "i am hungry", "kuch bhi", "kuch acha", "surprise me", "suggest something",
+        "help", "order food", "order something",
+    }
+    cart_now = commerce.view_cart(db, user, source="agent")
+    early_clarify: str | None = None
+    if norm_msg in ambiguous_exact:
+        early_clarify = (
+            f"I'd love to help! What are you craving in **{user.city}** — spicy, mild, South Indian, "
+            f"biryani, Chinese, or dessert — and roughly what budget (₹)?"
+        )
+    elif norm_msg in ("make it two", "make it 2", "add one more", "double it", "ek aur") and not cart_now["items"]:
+        early_clarify = "Your bag is currently empty — which dish would you like me to add two of?"
+
+    if early_clarify is not None:
+        final_reply = early_clarify
+        used_provider = "ask-vs-act-router"
+        used_model = "clarify-gate"
+        llm_available = True
+        words = final_reply.split(" ")
+        for i, w in enumerate(words):
+            yield {"event": "token", "data": {"text": w + (" " if i < len(words) - 1 else "")}}
+            await asyncio.sleep(0.008)
+        total_latency_ms = round((time.perf_counter() - t_start) * 1000, 2)
+        db.add(Message(conversation_id=conv.id, role="assistant", content=final_reply, tool_calls=[]))
+        db.commit()
+        record_audit_event(
+            db,
+            event_type="genie_clarify_gate",
+            source="agent",
+            user_id=user.id,
+            trace_id=trace_id,
+            latency_ms=total_latency_ms,
+            details={"reason": "ambiguous_intent"},
+        )
+        yield {"event": "cart", "data": cart_now}
+        yield {
+            "event": "done",
+            "data": {
+                "conversation_id": conv.id,
+                "trace_id": trace_id,
+                "provider": used_provider,
+                "model": used_model,
+                "latency_ms": total_latency_ms,
+                "tokens": 0,
+                "estimated_cost_usd": 0.0,
+                "reply": final_reply,
+                "tool_calls": [],
+            },
+        }
+        return
+
+    # Try Inference Router (Gemini 3.1 Flash Lite -> Gemini 3.5 Flash Lite -> Groq -> OpenRouter -> OpenAI)
     llm_available = True
     for step in range(5):  # max 5 tool-calling rounds per turn
         try:

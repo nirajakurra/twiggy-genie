@@ -24,6 +24,7 @@ export function OrdersView({ orders, onOrdersUpdated, onStartOrdering }: Props) 
   };
 
   const handleCancel = async (orderId: string) => {
+    if (!window.confirm(`Cancel order ${orderId}?`)) return;
     const updated = await api.cancelOrder(orderId);
     onOrdersUpdated(orders.map((o) => (o.order_id === orderId ? updated : o)));
   };

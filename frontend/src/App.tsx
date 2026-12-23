@@ -50,15 +50,23 @@ function parseHashTab(): Tab {
 }
 
 function renderReply(text: string) {
-  return text.split('\n').map((line, i) => {
-    if (!line.trim()) return <div key={i} className="h-1.5" />;
-    const clean = line.replace(/^###\s*/, '').replace(/^[-*]\s+/, '• ');
-    const isH = line.startsWith('### ');
-    const tokens = clean.split(/(\*\*.*?\*\*|`.*?`)/g);
+  return text.split('\n').map((rawLine, i) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return <div key={i} className="h-1.5" />;
+    if (/^-{3,}$/.test(trimmed)) return <hr key={i} className="my-2 border-neutral-200" />;
+    const isH = trimmed.startsWith('### ') || trimmed.startsWith('## ');
+    const isSubBullet = rawLine.startsWith('  *') || rawLine.startsWith('  -');
+    const clean = trimmed.replace(/^#{2,3}\s*/, '').replace(/^[-*]\s+/, '• ');
+    // Parse **bold**, *italic*, and `code` cleanly
+    const tokens = clean.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
     return (
-      <p key={i} className={isH ? 'font-bold text-ink mt-1.5' : 'text-sm leading-relaxed text-neutral-800'}>
+      <p
+        key={i}
+        className={`${isH ? 'font-bold text-ink mt-2' : 'text-sm leading-relaxed text-neutral-800'} ${isSubBullet ? 'pl-4 text-xs text-neutral-600' : ''}`}
+      >
         {tokens.map((t, j) => {
           if (t.startsWith('**') && t.endsWith('**')) return <strong key={j} className="font-semibold text-ink">{t.slice(2, -2)}</strong>;
+          if (t.startsWith('*') && t.endsWith('*')) return <em key={j} className="italic text-neutral-600">{t.slice(1, -1)}</em>;
           if (t.startsWith('`') && t.endsWith('`')) return <code key={j} className="font-mono text-[11px] bg-neutral-100 px-1.5 py-0.5 rounded text-orange-700">{t.slice(1, -1)}</code>;
           return <span key={j}>{t}</span>;
         })}
@@ -132,9 +140,29 @@ export default function App() {
 
   const navigate = (next: Tab) => {
     setTab(next);
+    setNotice('');
     window.location.hash = next;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(''), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setBagOpen(false);
+        setPreviewModal(null);
+        setShowProfile(false);
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const onHash = () => setTab(parseHashTab());
@@ -671,7 +699,7 @@ export default function App() {
           <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
             <div className="flex items-center justify-between px-6 py-5 border-b border-neutral-100">
               <h2 className="text-lg font-bold text-[#111]">Your Bag</h2>
-              <button onClick={() => setBagOpen(false)} className="rounded-full p-2 hover:bg-[#F6F6F4]">
+              <button onClick={() => setBagOpen(false)} aria-label="Close bag" className="rounded-full p-2 hover:bg-[#F6F6F4]">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -692,7 +720,7 @@ export default function App() {
                       <h3 className="font-bold text-base text-[#111]">{cart.restaurant?.name}</h3>
                       <p className="text-xs text-neutral-500">~{cart.eta_minutes} min · {cart.delivery_address}</p>
                     </div>
-                    <button onClick={() => api.clearCart().then(setCart)} className="p-2 rounded-full text-neutral-400 hover:bg-rose-50 hover:text-rose-700">
+                    <button onClick={() => api.clearCart().then(setCart)} aria-label="Clear bag" className="p-2 rounded-full text-neutral-400 hover:bg-rose-50 hover:text-rose-700">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -706,9 +734,9 @@ export default function App() {
                           <div className="text-xs text-neutral-500">₹{item.unit_price} · Spice {item.spice_level}/5</div>
                         </div>
                         <div className="flex items-center gap-1.5 bg-[#F6F6F4] rounded-full px-2 py-1 shrink-0 text-xs">
-                          <button onClick={() => api.updateCartItem(item.dish_id, item.quantity - 1).then(setCart)}><Minus className="w-3 h-3" /></button>
+                          <button aria-label={`Decrease quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity - 1).then(setCart)}><Minus className="w-3 h-3" /></button>
                           <span className="w-4 text-center font-bold">{item.quantity}</span>
-                          <button onClick={() => api.updateCartItem(item.dish_id, item.quantity + 1).then(setCart)}><Plus className="w-3 h-3" /></button>
+                          <button aria-label={`Increase quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity + 1).then(setCart)}><Plus className="w-3 h-3" /></button>
                         </div>
                       </div>
                     ))}

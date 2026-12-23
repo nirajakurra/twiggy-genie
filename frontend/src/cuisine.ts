@@ -91,9 +91,12 @@ export function priceBandLabel(band: number): string {
 }
 
 export function formatTimeAgo(iso: string): string {
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  // Ensure naive ISO timestamps from SQLite are always parsed as UTC
+  const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso);
+  const ts = new Date(hasTz ? iso : `${iso}Z`).getTime();
+  const diff = Math.max(0, (Date.now() - ts) / 1000);
   if (diff < 60) return 'just now';
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }

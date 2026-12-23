@@ -41,6 +41,13 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
   }, [initialRestaurantId]);
 
   useEffect(() => {
+    if (!selectedMenu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedMenu(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedMenu]);
+
+  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     const t = setTimeout(() => {
@@ -264,6 +271,7 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
                   <button
                     onClick={() => setSelectedMenu(null)}
+                    aria-label="Close menu drawer"
                     className="absolute top-4 right-4 rounded-full bg-white p-2 text-ink shadow-md hover:scale-105 transition"
                   >
                     <X className="w-4 h-4" />

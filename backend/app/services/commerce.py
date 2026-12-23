@@ -858,6 +858,14 @@ def advance_order_one_step(db: Session, user: User, order_id: str) -> dict[str, 
     return serialize_order(db, order)
 
 
+def _iso_utc(dt: datetime | None) -> str:
+    if dt is None:
+        return datetime.now(timezone.utc).isoformat()
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
 def serialize_order(db: Session, order: Order) -> dict[str, Any]:
     events = db.scalars(
         select(OrderEvent).where(OrderEvent.order_id == order.id).order_by(OrderEvent.id)
@@ -875,13 +883,13 @@ def serialize_order(db: Session, order: Order) -> dict[str, Any]:
         "status": order.status,
         "eta_minutes": order.eta_minutes,
         "can_cancel": order.status in CANCELLABLE_STATUSES,
-        "created_at": order.created_at.isoformat(),
-        "updated_at": order.updated_at.isoformat(),
+        "created_at": _iso_utc(order.created_at),
+        "updated_at": _iso_utc(order.updated_at),
         "events": [
             {
                 "status": e.status,
                 "message": e.message,
-                "timestamp": e.created_at.isoformat(),
+                "timestamp": _iso_utc(e.created_at),
             }
             for e in events
         ],

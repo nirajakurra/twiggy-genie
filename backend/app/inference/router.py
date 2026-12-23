@@ -54,10 +54,21 @@ def get_configured_providers() -> list[ProviderSpec]:
     s = get_settings()
     providers: list[ProviderSpec] = []
     if s.gemini_api_key.strip():
+        primary = s.gemini_model.strip() or "gemini-3.1-flash-lite"
         providers.append(
             ProviderSpec(
                 name="gemini",
-                model=s.gemini_model,
+                model=primary,
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                api_key=s.gemini_api_key.strip(),
+            )
+        )
+        # Fast secondary Gemini model fallback for zero-downtime resilience
+        secondary = "gemini-3.5-flash-lite" if primary != "gemini-3.5-flash-lite" else "gemini-3.1-flash-lite"
+        providers.append(
+            ProviderSpec(
+                name="gemini-fallback",
+                model=secondary,
                 base_url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
                 api_key=s.gemini_api_key.strip(),
             )
