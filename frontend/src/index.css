@@ -3,10 +3,14 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
   body {
-    font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
-    background-color: #fafaf8;
-    color: #1a1918;
+    font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #ffffff;
+    color: #111111;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
@@ -18,11 +22,11 @@
   background: transparent;
 }
 .soft-scroll::-webkit-scrollbar-thumb {
-  background: rgba(26, 25, 24, 0.14);
+  background: rgba(17, 17, 17, 0.14);
   border-radius: 9999px;
 }
 .soft-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(26, 25, 24, 0.28);
+  background: rgba(17, 17, 17, 0.28);
 }
 
 /* Authentic Indian FSSAI veg/nonveg dot badges */
@@ -48,3 +52,6 @@
 .diet-egg::after { background-color: #b45309; }
 .diet-nonveg { border-color: #b91c1c; }
 .diet-nonveg::after { background-color: #b91c1c; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
