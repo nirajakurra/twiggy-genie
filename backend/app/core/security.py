@@ -181,14 +181,25 @@ def normalize_allergens(values: list[str] | None) -> list[str]:
     return out
 
 
-def default_coords_for_city(city: str | None) -> tuple[str, float, float]:
-    if not city:
-        return "Bengaluru", *CITY_COORDS["bengaluru"]
-    key = city.strip().lower()
+def default_coords_for_city(city: str | None, db: Session | None = None) -> tuple[str, float, float]:
+    target = (city or "Bengaluru").strip()
+    if db is not None:
+        from sqlalchemy import func, select
+        from app.core.models import Restaurant
+
+        row = db.execute(
+            select(func.avg(Restaurant.lat), func.avg(Restaurant.lng)).where(
+                Restaurant.city.ilike(f"%{target}%")
+            )
+        ).first()
+        if row and row[0] is not None and row[1] is not None:
+            return target.title(), round(float(row[0]), 5), round(float(row[1]), 5)
+
+    key = target.lower()
     for name, coords in CITY_COORDS.items():
         if name == key or name.startswith(key) or key in name:
             return name.title(), coords[0], coords[1]
-    return city.strip().title(), *CITY_COORDS["bengaluru"]
+    return target.title(), *CITY_COORDS["bengaluru"]
 
 
 def create_user(
@@ -204,7 +215,7 @@ def create_user(
     budget: int = 500,
     is_eval: bool = False,
 ) -> User:
-    canon_city, lat, lng = default_coords_for_city(city)
+    canon_city, lat, lng = default_coords_for_city(city, db=db)
     user = User(
         id=f"u_{uuid.uuid4().hex[:16]}",
         email=email.strip().lower(),

@@ -10,6 +10,9 @@ export function SecurityView() {
     total_events: number;
     guardrail_blocks: number;
     avg_latency_ms: number;
+    flagged_injections: number;
+    total_restaurants: number;
+    total_dishes: number;
     recent_security_events: { trace_id: string; source: string; event_type: string; severity: string; created_at: string }[];
   } | null>(null);
 
@@ -61,7 +64,12 @@ export function SecurityView() {
         </div>
         <div className="rounded-[20px] bg-white border border-neutral-200/80 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
           <div className="text-xs font-medium text-muted">Injections Stripped</div>
-          <div className="text-3xl font-bold text-orange-600 mt-1">8 / 8</div>
+          <div className="text-3xl font-bold text-orange-600 mt-1">
+            {metrics ? metrics.flagged_injections : '—'}
+          </div>
+          <div className="text-[11px] text-muted mt-0.5">
+            {metrics ? `across ${metrics.total_restaurants} live kitchens` : ''}
+          </div>
         </div>
         <div className="rounded-[20px] bg-white border border-neutral-200/80 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
           <div className="text-xs font-medium text-muted">Avg API Latency</div>

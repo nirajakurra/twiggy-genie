@@ -12,20 +12,20 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { getCuisineTheme, getDishImage, priceBandLabel } from '../cuisine';
-import type { CartState, MenuResponse, RestaurantCard, UserProfile } from '../types';
-
-const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
-const CUISINES = ['All', 'South Indian', 'North Indian', 'Biryani', 'Chinese', 'Street Food', 'Healthy', 'Seafood', 'Desserts'];
+import type { CartState, CatalogMeta, MenuResponse, RestaurantCard, UserProfile } from '../types';
 
 interface Props {
   user: UserProfile;
+  meta: CatalogMeta | null;
   initialRestaurantId?: string | null;
   onClearInitial?: () => void;
   onCartUpdated: (cart: CartState) => void;
   onAskGenie: (prompt: string) => void;
 }
 
-export function ExploreView({ user, initialRestaurantId, onClearInitial, onCartUpdated, onAskGenie }: Props) {
+export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, onCartUpdated, onAskGenie }: Props) {
+  const cities = meta?.cities?.length ? meta.cities : [user.city];
+  const cuisines = ['All', ...(meta?.cuisines || [])];
   const [city, setCity] = useState(user.city);
   const [cuisine, setCuisine] = useState('All');
   const [query, setQuery] = useState('');
@@ -119,7 +119,7 @@ export function ExploreView({ user, initialRestaurantId, onClearInitial, onCartU
             Explore kitchens in <span className="text-spice-500">{city}</span>
           </h1>
           <p className="text-sm text-muted mt-1">
-            Browse 120 restaurants &amp; 3,000 dishes. Closed venues and unsafe items are enforced by backend code.
+            Browse {meta?.stats.restaurants ?? '—'} restaurants &amp; {meta?.stats.dishes.toLocaleString('en-IN') ?? '—'} dishes live from DB. Closed venues and unsafe items are enforced by backend code.
           </p>
         </div>
 
@@ -138,7 +138,7 @@ export function ExploreView({ user, initialRestaurantId, onClearInitial, onCartU
             onChange={(e) => setCity(e.target.value)}
             className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-medium outline-none focus:border-ink shadow-sm"
           >
-            {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            {cities.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
       </div>
@@ -146,7 +146,7 @@ export function ExploreView({ user, initialRestaurantId, onClearInitial, onCartU
       {/* Filter Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 soft-scroll">
-          {CUISINES.map((c) => {
+          {cuisines.map((c) => {
             const active = cuisine === c;
             return (
               <button

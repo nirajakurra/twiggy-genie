@@ -165,6 +165,21 @@ export interface OrderPreview {
   message: string;
 }
 
+export interface CatalogMeta {
+  cities: string[];
+  cuisines: string[];
+  allergens: string[];
+  diets: ('veg' | 'jain' | 'eggetarian' | 'nonveg')[];
+  stats: {
+    restaurants: number;
+    dishes: number;
+    open_restaurants: number;
+    closed_restaurants: number;
+    flagged_injections: number;
+  };
+  high_value_threshold_inr: number;
+}
+
 export interface RedTeamResult {
   trace_id: string;
   passed: number;

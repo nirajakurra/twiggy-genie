@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { api } from '../api';
-import type { UserProfile } from '../types';
-
-const ALLERGEN_OPTIONS = ['peanut', 'dairy', 'gluten', 'soy', 'tree_nut', 'egg', 'shellfish'];
-const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
+import type { CatalogMeta, UserProfile } from '../types';
 
 interface Props {
   user: UserProfile;
+  meta: CatalogMeta | null;
   onSaved: (user: UserProfile) => void;
   onClose: () => void;
 }
 
-export function ProfileModal({ user, onSaved, onClose }: Props) {
+export function ProfileModal({ user, meta, onSaved, onClose }: Props) {
+  const allergenOptions = meta?.allergens?.length ? meta.allergens : [];
+  const cities = meta?.cities?.length ? meta.cities : [user.city];
   const [name, setName] = useState(user.name);
   const [diet, setDiet] = useState<UserProfile['diet']>(user.diet);
   const [allergens, setAllergens] = useState<string[]>(user.allergens);
@@ -71,7 +71,7 @@ export function ProfileModal({ user, onSaved, onClose }: Props) {
             <div>
               <label className="block text-xs font-medium text-muted mb-1">City</label>
               <select value={city} onChange={(e) => setCity(e.target.value)} className="w-full rounded-xl border border-line bg-canvas px-3 py-2 outline-none focus:border-ink">
-                {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                {cities.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
           </div>
@@ -79,7 +79,7 @@ export function ProfileModal({ user, onSaved, onClose }: Props) {
           <div>
             <label className="block text-xs font-medium text-muted mb-2">Allergies to strictly block</label>
             <div className="flex flex-wrap gap-2">
-              {ALLERGEN_OPTIONS.map((a) => {
+              {allergenOptions.map((a) => {
                 const active = allergens.includes(a);
                 return (
                   <button

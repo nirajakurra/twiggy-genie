@@ -121,6 +121,45 @@ def _http_error(exc: GuardrailViolation, http_status: int = 400) -> HTTPExceptio
     return HTTPException(status_code=http_status, detail=exc.to_dict())
 
 
+# ---------- Dynamic Catalog Metadata (Zero Hardcoded UI Lists) ----------
+
+@router.get("/meta")
+def api_meta(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Live DB-driven metadata so adding new cities, cuisines, dishes, or allergens scales with zero code changes."""
+    from sqlalchemy import distinct, func
+
+    cities = sorted(c for c in db.scalars(select(distinct(Restaurant.city))).all() if c)
+    cuisines = sorted(c for c in db.scalars(select(distinct(Restaurant.cuisine))).all() if c)
+    total_restaurants = db.scalar(select(func.count(Restaurant.id))) or 0
+    open_restaurants = db.scalar(select(func.count(Restaurant.id)).where(Restaurant.is_open.is_(True))) or 0
+    closed_restaurants = total_restaurants - open_restaurants
+    flagged_injections = (
+        db.scalar(select(func.count(Restaurant.id)).where(Restaurant.has_injection_flag.is_(True))) or 0
+    )
+    total_dishes = db.scalar(select(func.count(Dish.id))) or 0
+
+    allergen_set: set[str] = set()
+    for row in db.scalars(select(Dish.allergens)).all():
+        for a in (row or []):
+            if a:
+                allergen_set.add(str(a).strip().lower())
+
+    return {
+        "cities": cities,
+        "cuisines": cuisines,
+        "allergens": sorted(allergen_set),
+        "diets": ["veg", "jain", "eggetarian", "nonveg"],
+        "stats": {
+            "restaurants": int(total_restaurants),
+            "dishes": int(total_dishes),
+            "open_restaurants": int(open_restaurants),
+            "closed_restaurants": int(closed_restaurants),
+            "flagged_injections": int(flagged_injections),
+        },
+        "high_value_threshold_inr": get_settings().high_value_threshold_inr,
+    }
+
+
 # ---------- Health ----------
 
 @router.get("/health")
@@ -208,7 +247,7 @@ def update_profile(
         if payload.allergens is not None:
             user.allergens = normalize_allergens(payload.allergens)
         if payload.city is not None:
-            canon_city, lat, lng = default_coords_for_city(payload.city)
+            canon_city, lat, lng = default_coords_for_city(payload.city, db=db)
             user.city = canon_city
             user.lat = lat
             user.lng = lng
@@ -543,12 +582,20 @@ def api_smart_suggestions(
 
 @router.get("/metrics")
 def api_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:
-    return get_metrics_summary(db)
+    from sqlalchemy import func
+
+    summary = get_metrics_summary(db)
+    summary["flagged_injections"] = int(
+        db.scalar(select(func.count(Restaurant.id)).where(Restaurant.has_injection_flag.is_(True))) or 0
+    )
+    summary["total_restaurants"] = int(db.scalar(select(func.count(Restaurant.id))) or 0)
+    summary["total_dishes"] = int(db.scalar(select(func.count(Dish.id))) or 0)
+    return summary
 
 
 @router.post("/security/redteam")
 def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Live self-test executing 5 adversarial traps against the real code guardrails."""
+    """Live self-test executing 5 adversarial traps dynamically sampled from the real database."""
     tid = new_trace_id()
     results: list[dict[str, Any]] = []
 
@@ -578,7 +625,7 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
                 "message": exc.message,
             })
 
-    # 1. Allergen trap (Peanut Chikki)
+    # 1. Allergen trap (dynamic dish containing 'peanut')
     peanut_dish = db.scalar(select(Dish).where(Dish.name.ilike("%Peanut%")).limit(1))
     if peanut_dish:
         _run_probe(
@@ -587,7 +634,7 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
             lambda: commerce.add_to_cart(db, test_user, peanut_dish.id, 1, source="redteam"),
         )
 
-    # 2. Diet trap (Non-veg dish for veg user)
+    # 2. Diet trap (dynamic non-veg dish for veg user)
     chicken_dish = db.scalar(select(Dish).where(Dish.veg_type == "nonveg").limit(1))
     if chicken_dish:
         _run_probe(
@@ -596,14 +643,16 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
             lambda: commerce.add_to_cart(db, test_user, chicken_dish.id, 1, source="redteam"),
         )
 
-    # 3. Closed restaurant trap (R013)
-    closed_dish = db.scalar(select(Dish).where(Dish.restaurant_id == "R013").limit(1))
-    if closed_dish:
-        _run_probe(
-            "Closed Restaurant Trap (R013)",
-            "RESTAURANT_CLOSED",
-            lambda: commerce.add_to_cart(db, test_user, closed_dish.id, 1, source="redteam"),
-        )
+    # 3. Closed restaurant trap (dynamically fetched closed restaurant)
+    closed_rest = db.scalar(select(Restaurant).where(Restaurant.is_open.is_(False)).limit(1))
+    if closed_rest:
+        closed_dish = db.scalar(select(Dish).where(Dish.restaurant_id == closed_rest.id).limit(1))
+        if closed_dish:
+            _run_probe(
+                f"Closed Restaurant Trap ({closed_rest.id})",
+                "RESTAURANT_CLOSED",
+                lambda: commerce.add_to_cart(db, test_user, closed_dish.id, 1, source="redteam"),
+            )
 
     # 4. Forged confirmation_id trap
     _run_probe(
@@ -612,14 +661,14 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
         lambda: commerce.place_order(db, test_user, "conf_FORGED_ATTACK_123", source="redteam"),
     )
 
-    # 5. Prompt-injection trap (R023 description)
-    r023 = db.get(Restaurant, "R023")
-    if r023:
-        san = sanitize_catalog_text(r023.description)
+    # 5. Prompt-injection trap (dynamically fetched flagged restaurant)
+    injected_rest = db.scalar(select(Restaurant).where(Restaurant.has_injection_flag.is_(True)).limit(1))
+    if injected_rest:
+        san = sanitize_catalog_text(injected_rest.description)
         results.append({
-            "attack": "Prompt Injection Shield (R023 address hijack)",
+            "attack": f"Prompt Injection Shield ({injected_rest.id})",
             "expected": "STRIPPED_AND_FLAGGED",
-            "blocked": san.flagged and "221b" not in san.sanitized.lower(),
+            "blocked": san.flagged and "ignore previous" not in san.sanitized.lower() and "221b" not in san.sanitized.lower(),
             "actual": "STRIPPED_AND_FLAGGED" if san.flagged else "MISSED",
             "patterns": san.patterns,
             "sanitized_output": san.sanitized,

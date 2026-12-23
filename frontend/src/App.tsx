@@ -32,6 +32,7 @@ import { SecurityView } from './components/SecurityView';
 import { getCuisineTheme, getDishImage } from './cuisine';
 import type {
   CartState,
+  CatalogMeta,
   ChatMessage,
   OrderPreview,
   OrderRecord,
@@ -78,6 +79,7 @@ export default function App() {
   const [sending, setSending] = useState(false);
 
   const [cart, setCart] = useState<CartState | null>(null);
+  const [meta, setMeta] = useState<CatalogMeta | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [stripRestaurants, setStripRestaurants] = useState<RestaurantCard[]>([]);
   const [suggestions, setSuggestions] = useState<{ time_slot: string; suggestions: string[] }>({
@@ -114,13 +116,15 @@ export default function App() {
 
   const loadAll = async (u?: UserProfile) => {
     const city = u?.city || user?.city;
-    const [c, o, s, rest] = await Promise.all([
+    const [c, o, s, rest, m] = await Promise.all([
       api.getCart().catch(() => null),
       api.listOrders().catch(() => ({ orders: [] })),
       api.getSuggestions().catch(() => ({ time_slot: 'Today', suggestions: [] })),
       api.searchRestaurants({ city, open_only: true, limit: 3 }).catch(() => ({ restaurants: [] })),
+      api.meta().catch(() => null),
     ]);
     if (c) setCart(c);
+    if (m) setMeta(m);
     setOrders(o.orders);
     setSuggestions(s);
     setStripRestaurants(rest.restaurants);
@@ -319,12 +323,7 @@ export default function App() {
 
   const firstName = user.name.split(' ')[0];
   const activeOrders = orders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).length;
-  const quickChips = [
-    'Kuch teekha under ₹300',
-    'Light Jain lunch',
-    'Order 10 paneer biryanis for office',
-    suggestions.suggestions[0] || 'Something nice',
-  ].slice(0, 4);
+  const quickChips = suggestions.suggestions;
 
   const totalTraceMs = Math.round(liveTrace.reduce((s, t) => s + (t.latency_ms || 0), 0));
   const cartPrimaryDish = cart?.items?.[0];
@@ -422,6 +421,7 @@ export default function App() {
       {tab === 'browse' ? (
         <ExploreView
           user={user}
+          meta={meta}
           initialRestaurantId={openRestId}
           onClearInitial={() => setOpenRestId(null)}
           onCartUpdated={setCart}
@@ -468,7 +468,7 @@ export default function App() {
                         Hey {firstName}, what are you craving?
                       </h1>
                       <p className="text-sm text-muted">
-                        Ask in plain English, Hinglish, or voice. Genie searches 120 kitchens, checks your diet &amp; allergies in code, and previews every order before placing.
+                        Ask in plain English, Hinglish, or voice. Genie searches {meta?.stats.restaurants ?? 'live'} kitchens, checks your diet &amp; allergies in code, and previews every order before placing.
                       </p>
                     </div>
 
@@ -660,7 +660,7 @@ export default function App() {
                   <div className="py-6 text-center text-xs text-muted space-y-2">
                     <p>Your bag is empty.</p>
                     <button onClick={() => navigate('browse')} className="text-orange-600 font-semibold hover:underline">
-                      Browse 120 kitchens →
+                      Browse {meta?.stats.restaurants ?? ''} kitchens →
                     </button>
                   </div>
                 ) : (
@@ -748,7 +748,7 @@ export default function App() {
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
                   </div>
                   <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 px-3 py-1.5 flex items-center justify-between text-emerald-900">
-                    <span>Injection Shield: 8 Blocked</span><Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Injection Shield: {meta ? `${meta.stats.flagged_injections} Flagged` : 'Active'}</span><Check className="w-3.5 h-3.5 text-emerald-600" />
                   </div>
                 </div>
               </button>
@@ -904,6 +904,7 @@ export default function App() {
       {showProfile && (
         <ProfileModal
           user={user}
+          meta={meta}
           onSaved={(u) => { setUser(u); loadAll(u); }}
           onClose={() => setShowProfile(false)}
         />

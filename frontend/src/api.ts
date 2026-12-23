@@ -1,5 +1,6 @@
 import type {
   CartState,
+  CatalogMeta,
   ConversationSummary,
   MenuResponse,
   OrderPreview,
@@ -43,6 +44,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  meta: () => request<CatalogMeta>('/api/meta'),
   health: () =>
     request<{ configured_llm_providers: string[]; restaurants_seeded: number; mcp_endpoint: string }>('/api/health'),
   signup: (payload: Record<string, unknown>) =>
@@ -123,6 +125,9 @@ export const api = {
       total_events: number;
       guardrail_blocks: number;
       avg_latency_ms: number;
+      flagged_injections: number;
+      total_restaurants: number;
+      total_dishes: number;
       recent_security_events: {
         trace_id: string;
         source: string;

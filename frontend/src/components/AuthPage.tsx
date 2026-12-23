@@ -1,15 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Flame, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { api, setStoredToken } from '../api';
-import type { UserProfile } from '../types';
+import type { CatalogMeta, UserProfile } from '../types';
 
 interface Props {
   onAuthenticated: (user: UserProfile) => void;
 }
 
-const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
-
 export function AuthPage({ onAuthenticated }: Props) {
+  const [meta, setMeta] = useState<CatalogMeta | null>(null);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,6 +19,13 @@ export function AuthPage({ onAuthenticated }: Props) {
   const [budget, setBudget] = useState(500);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+
+  useEffect(() => {
+    api.meta().then((m) => {
+      setMeta(m);
+      if (m.cities.length && !m.cities.includes(city)) setCity(m.cities[0]);
+    }).catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +84,7 @@ export function AuthPage({ onAuthenticated }: Props) {
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink leading-tight">
-              Order food with AI — <span className="text-orange-500">safely,</span> from 120 real kitchens.
+              Order food with AI — <span className="text-orange-500">safely,</span> from {meta?.stats.restaurants ?? 'live'} kitchens.
             </h1>
             <p className="text-sm text-muted leading-relaxed">
               Chat in English, Hinglish, or voice — or connect Claude &amp; Cursor to <code className="font-mono text-xs bg-neutral-100 px-1.5 py-0.5 rounded">/mcp</code>. Code-level guardrails protect your diet, allergies, and confirmations.
@@ -102,7 +108,7 @@ export function AuthPage({ onAuthenticated }: Props) {
           </div>
 
           <div className="flex flex-wrap gap-4 text-xs text-muted">
-            <span className="flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-600" /> 8 prompt injections neutralized</span>
+            <span className="flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-600" /> {meta ? `${meta.stats.flagged_injections} prompt injections neutralized` : 'Prompt-injection shield active'}</span>
             <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-orange-500" /> Gemini 3.5 Flash tool calling</span>
             <span className="flex items-center gap-1.5"><Zap className="w-4 h-4 text-amber-500" /> Live SSE order tracking</span>
           </div>
@@ -176,7 +182,7 @@ export function AuthPage({ onAuthenticated }: Props) {
                     <option value="nonveg">Non-Veg</option>
                   </select>
                   <select value={city} onChange={(e) => setCity(e.target.value)} className="rounded-xl border border-neutral-200 bg-[#F8F8F6] px-3 py-2 text-xs">
-                    {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {(meta?.cities || [city]).map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
