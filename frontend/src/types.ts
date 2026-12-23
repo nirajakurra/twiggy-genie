@@ -180,6 +180,49 @@ export interface CatalogMeta {
   high_value_threshold_inr: number;
 }
 
+export interface CanvasDishPoint {
+  dish_id: string;
+  name: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  cuisine: string;
+  veg_type: 'veg' | 'egg' | 'nonveg';
+  jain_friendly: boolean;
+  spice_level: number;
+  allergens: string[];
+  price: number;
+  eta_minutes: number;
+  distance_km: number;
+  rating: number;
+  restaurant_rating: number;
+  injection_sanitized: boolean;
+  match_score: number;
+  score_breakdown: { rating: number; speed: number; budget: number; spice: number };
+  reasons: string[];
+}
+
+export interface CanvasAnalysis {
+  city: string;
+  filters: {
+    max_price: number;
+    max_eta: number;
+    spice_min: number;
+    spice_max: number;
+    apply_safety: boolean;
+    diet: string;
+    allergens: string[];
+  };
+  funnel: { stage: string; count: number; key: string }[];
+  blocked: {
+    closed_kitchens: number;
+    diet_violations: number;
+    allergen_violations: number;
+  };
+  total_matches: number;
+  points: CanvasDishPoint[];
+  top_ranked: CanvasDishPoint[];
+}
+
 export interface RedTeamResult {
   trace_id: string;
   passed: number;

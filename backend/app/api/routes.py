@@ -160,6 +160,146 @@ def api_meta(db: Session = Depends(get_db)) -> dict[str, Any]:
     }
 
 
+# ---------- AI Decision Canvas (Real-Time Filtering Funnel + Transparent Ranking) ----------
+
+@router.get("/canvas/analyze")
+def api_canvas_analyze(
+    city: str | None = None,
+    max_price: int = Query(default=400, ge=50, le=2000),
+    max_eta: int = Query(default=45, ge=10, le=120),
+    spice_min: int = Query(default=0, ge=0, le=5),
+    spice_max: int = Query(default=5, ge=0, le=5),
+    apply_safety: bool = True,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Computes live SQL filtering funnel, Price-vs-ETA scatter points, and explainable match scores."""
+    from sqlalchemy import func
+
+    target_city = (city or user.city).strip()
+    total_dishes = int(db.scalar(select(func.count(Dish.id))) or 0)
+
+    # Fetch all restaurants & dishes for the target city
+    city_rows = db.execute(
+        select(Dish, Restaurant)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.city.ilike(f"%{target_city}%"))
+    ).all()
+    in_city_count = len(city_rows)
+
+    open_rows = [(d, r) for d, r in city_rows if r.is_open]
+    open_count = len(open_rows)
+
+    blocked_diet = 0
+    blocked_allergen = 0
+    safe_rows = []
+    for d, r in open_rows:
+        if apply_safety:
+            ok, violations = evaluate_dish_safety(user, d)
+            if not ok:
+                codes = {v["code"] for v in violations}
+                if "DIET_VIOLATION" in codes:
+                    blocked_diet += 1
+                if "ALLERGEN_VIOLATION" in codes:
+                    blocked_allergen += 1
+                continue
+        safe_rows.append((d, r))
+    safe_count = len(safe_rows)
+
+    # Compute ETA once and filter budget + ETA
+    budget_eta_rows = []
+    for d, r in safe_rows:
+        dist_km, eta = commerce.compute_eta_minutes(user, r, d.prep_minutes)
+        if d.price <= max_price and eta <= max_eta:
+            budget_eta_rows.append((d, r, dist_km, eta))
+    budget_eta_count = len(budget_eta_rows)
+
+    # Filter spice range & score transparently
+    final_items: list[dict[str, Any]] = []
+    for d, r, dist_km, eta in budget_eta_rows:
+        if not (spice_min <= d.spice_level <= spice_max):
+            continue
+        # Transparent deterministic match score (0-100):
+        # Rating 35% + Delivery Speed 30% + Budget Fit 20% + Spice Fit 15%
+        rating_pts = round(((d.rating * 0.6 + r.rating * 0.4) / 5.0) * 35, 1)
+        speed_pts = round(max(0.0, (1.0 - (eta / max(max_eta, 1)) * 0.65)) * 30, 1)
+        budget_pts = round(max(0.0, (1.0 - (d.price / max(max_price, 1)) * 0.55)) * 20, 1)
+        spice_target = (spice_min + spice_max) / 2.0
+        spice_dist = abs(d.spice_level - spice_target) / 5.0
+        spice_pts = round(max(0.0, (1.0 - spice_dist)) * 15, 1)
+        total_score = min(100, round(rating_pts + speed_pts + budget_pts + spice_pts))
+
+        reasons: list[str] = []
+        if d.rating >= 4.5 or r.rating >= 4.6:
+            reasons.append("Top rated")
+        if eta <= 25:
+            reasons.append("Fast delivery")
+        if d.price <= max_price * 0.65:
+            reasons.append("Great value")
+        if d.jain_friendly:
+            reasons.append("Jain friendly")
+        if d.spice_level >= 4:
+            reasons.append("Fiery spice")
+
+        final_items.append(
+            {
+                "dish_id": d.id,
+                "name": d.name,
+                "restaurant_id": r.id,
+                "restaurant_name": r.name,
+                "cuisine": r.cuisine,
+                "veg_type": d.veg_type,
+                "jain_friendly": d.jain_friendly,
+                "spice_level": d.spice_level,
+                "allergens": list(d.allergens or []),
+                "price": d.price,
+                "eta_minutes": eta,
+                "distance_km": dist_km,
+                "rating": d.rating,
+                "restaurant_rating": r.rating,
+                "injection_sanitized": bool(r.has_injection_flag),
+                "match_score": total_score,
+                "score_breakdown": {
+                    "rating": rating_pts,
+                    "speed": speed_pts,
+                    "budget": budget_pts,
+                    "spice": spice_pts,
+                },
+                "reasons": reasons[:3],
+            }
+        )
+
+    final_items.sort(key=lambda x: (-x["match_score"], x["eta_minutes"], x["price"]))
+    return {
+        "city": target_city,
+        "filters": {
+            "max_price": max_price,
+            "max_eta": max_eta,
+            "spice_min": spice_min,
+            "spice_max": spice_max,
+            "apply_safety": apply_safety,
+            "diet": user.diet,
+            "allergens": list(user.allergens or []),
+        },
+        "funnel": [
+            {"stage": "All dishes in DB", "count": total_dishes, "key": "all"},
+            {"stage": f"In {target_city}", "count": in_city_count, "key": "city"},
+            {"stage": "Open kitchens", "count": open_count, "key": "open"},
+            {"stage": f"Safe ({user.diet})", "count": safe_count, "key": "safe"},
+            {"stage": f"≤₹{max_price} & ≤{max_eta}m", "count": budget_eta_count, "key": "constraints"},
+            {"stage": "Final matches", "count": len(final_items), "key": "final"},
+        ],
+        "blocked": {
+            "closed_kitchens": in_city_count - open_count,
+            "diet_violations": blocked_diet,
+            "allergen_violations": blocked_allergen,
+        },
+        "total_matches": len(final_items),
+        "points": final_items[:60],
+        "top_ranked": final_items[:6],
+    }
+
+
 # ---------- Health ----------
 
 @router.get("/health")

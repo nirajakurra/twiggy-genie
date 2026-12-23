@@ -16,6 +16,7 @@ import {
   Send,
   ShieldCheck,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Trash2,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { api, getStoredToken, setStoredToken, streamChat } from './api';
 import { AuthPage } from './components/AuthPage';
+import { DecisionCanvasView } from './components/DecisionCanvasView';
 import { ExploreView } from './components/ExploreView';
 import { OrdersView } from './components/OrdersView';
 import { ProfileModal } from './components/ProfileModal';
@@ -41,11 +43,11 @@ import type {
   UserProfile,
 } from './types';
 
-type Tab = 'chat' | 'browse' | 'orders' | 'security';
+type Tab = 'chat' | 'canvas' | 'browse' | 'orders' | 'security';
 
 function parseHashTab(): Tab {
   const h = window.location.hash.replace('#', '').toLowerCase();
-  if (h === 'browse' || h === 'orders' || h === 'security') return h;
+  if (h === 'canvas' || h === 'browse' || h === 'orders' || h === 'security') return h;
   return 'chat';
 }
 
@@ -343,6 +345,7 @@ export default function App() {
         <nav className="flex items-center gap-1 rounded-full bg-neutral-100 border border-neutral-200/70 p-1 text-xs font-medium">
           {[
             { id: 'chat' as Tab, label: 'Chat', icon: Sparkles },
+            { id: 'canvas' as Tab, label: 'Canvas', icon: SlidersHorizontal },
             { id: 'browse' as Tab, label: 'Browse', icon: LayoutGrid },
             { id: 'orders' as Tab, label: activeOrders > 0 ? `Orders (${activeOrders})` : 'Orders', icon: Clock },
             { id: 'security' as Tab, label: 'Security', icon: ShieldCheck },
@@ -418,7 +421,14 @@ export default function App() {
       )}
 
       {/* ===== ACTIVE VIEW ===== */}
-      {tab === 'browse' ? (
+      {tab === 'canvas' ? (
+        <DecisionCanvasView
+          user={user}
+          meta={meta}
+          onCartUpdated={setCart}
+          onAskGenie={(p) => sendMessage(p)}
+        />
+      ) : tab === 'browse' ? (
         <ExploreView
           user={user}
           meta={meta}

@@ -1,4 +1,5 @@
 import type {
+  CanvasAnalysis,
   CartState,
   CatalogMeta,
   ConversationSummary,
@@ -45,6 +46,20 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   meta: () => request<CatalogMeta>('/api/meta'),
+  canvasAnalyze: (params: {
+    city?: string;
+    max_price: number;
+    max_eta: number;
+    spice_min: number;
+    spice_max: number;
+    apply_safety: boolean;
+  }) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) sp.set(k, String(v));
+    });
+    return request<CanvasAnalysis>(`/api/canvas/analyze?${sp.toString()}`);
+  },
   health: () =>
     request<{ configured_llm_providers: string[]; restaurants_seeded: number; mcp_endpoint: string }>('/api/health'),
   signup: (payload: Record<string, unknown>) =>
