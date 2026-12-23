@@ -1,0 +1,33 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+.vite/
+npm-debug.log*
+
+# Eval outputs (keep summary reports in evals/results/ committed if desired)
+evals/*.tmp
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

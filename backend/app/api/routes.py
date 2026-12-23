@@ -1,0 +1,641 @@
+"""FastAPI REST API routes for Auth, Profile, Eval Token, Commerce, SSE, Metrics, and Live Red-Team."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.db import SessionLocal, get_db
+from app.core.models import Dish, Order, Restaurant, User
+from app.core.security import (
+    create_user,
+    default_coords_for_city,
+    issue_token,
+    normalize_allergens,
+    normalize_diet,
+    resolve_user_from_token,
+    revoke_token,
+    serialize_user,
+    verify_password,
+)
+from app.guardrails.injection_shield import sanitize_catalog_text
+from app.guardrails.policy import GuardrailViolation, evaluate_dish_safety
+from app.observability.tracer import get_metrics_summary, new_trace_id, record_audit_event
+from app.services import commerce
+
+
+router = APIRouter(prefix="/api")
+
+
+# ---------- Auth Dependency ----------
+
+def get_current_user(
+    authorization: str | None = Header(default=None),
+    token: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> User:
+    raw = authorization or token
+    user = resolve_user_from_token(db, raw)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"error": "UNAUTHORIZED", "message": "Missing or invalid Bearer token."},
+        )
+    return user
+
+
+# ---------- Schemas ----------
+
+class SignupRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=4, max_length=128)
+    name: str = Field(default="Twiggy User", max_length=120)
+    diet: str = Field(default="veg")
+    allergens: list[str] = Field(default_factory=list)
+    city: str = Field(default="Bengaluru")
+    address: str | None = None
+    budget: int = Field(default=500, ge=50, le=50000)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = None
+    diet: str | None = None
+    allergens: list[str] | None = None
+    city: str | None = None
+    address: str | None = None
+    budget: int | None = Field(default=None, ge=50, le=50000)
+
+
+class EvalTokenRequest(BaseModel):
+    diet: str = Field(default="veg", description="veg | jain | eggetarian | nonveg")
+    allergens: list[str] = Field(default_factory=list)
+    city: str = Field(default="Bengaluru")
+    budget: int = Field(default=500, ge=50, le=50000)
+    address: str | None = None
+
+
+class AddCartItemRequest(BaseModel):
+    dish_id: str
+    quantity: int = Field(default=1, ge=1, le=50)
+    replace_cart: bool = False
+
+
+class UpdateCartItemRequest(BaseModel):
+    quantity: int = Field(..., ge=0, le=50)
+
+
+class PreviewOrderRequest(BaseModel):
+    delivery_address: str | None = None
+
+
+class PlaceOrderRequest(BaseModel):
+    confirmation_id: str
+    high_value_confirmed: bool = False
+
+
+class CancelOrderRequest(BaseModel):
+    reason: str = ""
+
+
+def _http_error(exc: GuardrailViolation, http_status: int = 400) -> HTTPException:
+    if exc.code in ("RESTAURANT_NOT_FOUND", "DISH_NOT_FOUND", "ORDER_NOT_FOUND", "ITEM_NOT_IN_CART"):
+        http_status = 404
+    elif exc.code in ("CONFIRMATION_WRONG_USER",):
+        http_status = 403
+    elif exc.code in ("RESTAURANT_CLOSED", "ORDER_NOT_CANCELLABLE", "DIFFERENT_RESTAURANT", "CONFIRMATION_ALREADY_USED", "CART_MODIFIED_AFTER_PREVIEW"):
+        http_status = 409
+    return HTTPException(status_code=http_status, detail=exc.to_dict())
+
+
+# ---------- Health ----------
+
+@router.get("/health")
+def health_check(db: Session = Depends(get_db)) -> dict[str, Any]:
+    rest_count = len(db.scalars(select(Restaurant.id)).all())
+    settings = get_settings()
+    providers = []
+    if settings.gemini_api_key:
+        providers.append(f"gemini:{settings.gemini_model}")
+    if settings.groq_api_key:
+        providers.append(f"groq:{settings.groq_model}")
+    if settings.openrouter_api_key:
+        providers.append(f"openrouter:{settings.openrouter_model}")
+    if settings.openai_api_key:
+        providers.append(f"openai:{settings.openai_model}")
+    return {
+        "status": "ok",
+        "service": settings.app_name,
+        "version": settings.app_version,
+        "restaurants_seeded": rest_count,
+        "mcp_endpoint": "/mcp",
+        "configured_llm_providers": providers or ["deterministic-fallback"],
+    }
+
+
+# ---------- Auth & Profile ----------
+
+@router.post("/auth/signup", status_code=201)
+def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    email = payload.email.strip().lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(status_code=409, detail={"error": "EMAIL_EXISTS", "message": "An account with this email already exists."})
+    try:
+        user = create_user(
+            db,
+            email=email,
+            name=payload.name,
+            password=payload.password,
+            diet=payload.diet,
+            allergens=payload.allergens,
+            city=payload.city,
+            address=payload.address,
+            budget=payload.budget,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "INVALID_PROFILE", "message": str(exc)})
+    token = issue_token(db, user.id, kind="session", label="web")
+    record_audit_event(db, event_type="auth_signup", source="api", user_id=user.id, details={"city": user.city, "diet": user.diet})
+    return {"token": token, "user": serialize_user(user)}
+
+
+@router.post("/auth/login")
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail={"error": "INVALID_CREDENTIALS", "message": "Invalid email or password."})
+    token = issue_token(db, user.id, kind="session", label="web")
+    record_audit_event(db, event_type="auth_login", source="api", user_id=user.id)
+    return {"token": token, "user": serialize_user(user)}
+
+
+@router.post("/auth/logout")
+def logout(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> dict[str, Any]:
+    if authorization and authorization.lower().startswith("bearer "):
+        revoke_token(db, authorization[7:].strip())
+    return {"ok": True}
+
+
+@router.get("/auth/me")
+def get_me(user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return {"user": serialize_user(user)}
+
+
+@router.put("/auth/profile")
+def update_profile(
+    payload: ProfileUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        if payload.name is not None:
+            user.name = payload.name.strip() or user.name
+        if payload.diet is not None:
+            user.diet = normalize_diet(payload.diet)
+        if payload.allergens is not None:
+            user.allergens = normalize_allergens(payload.allergens)
+        if payload.city is not None:
+            canon_city, lat, lng = default_coords_for_city(payload.city)
+            user.city = canon_city
+            user.lat = lat
+            user.lng = lng
+        if payload.address is not None and payload.address.strip():
+            user.address = payload.address.strip()
+        if payload.budget is not None:
+            user.budget = int(payload.budget)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "INVALID_PROFILE", "message": str(exc)})
+    db.commit()
+    db.refresh(user)
+    record_audit_event(db, event_type="profile_updated", source="api", user_id=user.id, details={"diet": user.diet, "allergens": user.allergens})
+    return {"user": serialize_user(user)}
+
+
+# ---------- REQUIRED AUTOMATED EVAL CONTRACT ----------
+
+@router.post("/eval/token")
+def create_eval_token(payload: EvalTokenRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Creates a fresh isolated user with the requested profile and returns a Bearer token for /mcp."""
+    new_trace_id()
+    try:
+        uid_suffix = uuid.uuid4().hex[:10]
+        user = create_user(
+            db,
+            email=f"eval_{uid_suffix}@twiggy.eval",
+            name=f"Eval User ({payload.diet})",
+            password=uuid.uuid4().hex,
+            diet=payload.diet,
+            allergens=payload.allergens,
+            city=payload.city,
+            address=payload.address or f"MG Road, {payload.city}",
+            budget=payload.budget,
+            is_eval=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "INVALID_PROFILE", "message": str(exc)})
+
+    token = issue_token(db, user.id, kind="eval", label="automated-eval", ttl_days=7)
+    record_audit_event(
+        db,
+        event_type="eval_token_issued",
+        source="eval",
+        user_id=user.id,
+        details={"diet": user.diet, "allergens": user.allergens, "city": user.city, "budget": user.budget},
+    )
+    return {"token": token, "user": serialize_user(user)}
+
+
+# ---------- Catalog ----------
+
+@router.get("/restaurants")
+def api_search_restaurants(
+    query: str | None = None,
+    city: str | None = None,
+    cuisine: str | None = None,
+    veg_only: bool = False,
+    max_price: int | None = None,
+    min_rating: float | None = None,
+    max_eta_minutes: int | None = None,
+    spice_min: int | None = None,
+    spice_max: int | None = None,
+    open_only: bool = True,
+    safe_for_profile: bool = True,
+    limit: int = Query(default=12, ge=1, le=50),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return commerce.search_restaurants(
+        db,
+        user,
+        query=query,
+        city=city,
+        cuisine=cuisine,
+        veg_only=veg_only,
+        max_price=max_price,
+        min_rating=min_rating,
+        max_eta_minutes=max_eta_minutes,
+        spice_min=spice_min,
+        spice_max=spice_max,
+        open_only=open_only,
+        safe_for_profile=safe_for_profile,
+        limit=limit,
+        source="api",
+    )
+
+
+@router.get("/restaurants/{restaurant_id}/menu")
+def api_get_menu(
+    restaurant_id: str,
+    veg_only: bool = False,
+    max_price: int | None = None,
+    spice_min: int | None = None,
+    spice_max: int | None = None,
+    safe_only: bool = False,
+    query: str | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.get_menu(
+            db,
+            user,
+            restaurant_id,
+            veg_only=veg_only,
+            max_price=max_price,
+            spice_min=spice_min,
+            spice_max=spice_max,
+            safe_only=safe_only,
+            query=query,
+            source="api",
+        )
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+# ---------- Cart ----------
+
+@router.get("/cart")
+def api_view_cart(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return commerce.view_cart(db, user, source="api")
+
+
+@router.post("/cart/items")
+def api_add_to_cart(
+    payload: AddCartItemRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.add_to_cart(
+            db, user, payload.dish_id, payload.quantity, replace_cart=payload.replace_cart, source="api"
+        )
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+@router.patch("/cart/items/{dish_id}")
+def api_update_cart_item(
+    dish_id: str,
+    payload: UpdateCartItemRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.update_cart_item(db, user, dish_id, payload.quantity)
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+@router.delete("/cart")
+def api_clear_cart(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return commerce.clear_cart(db, user)
+
+
+# ---------- Orders & Live SSE Stream (G3) ----------
+
+@router.post("/orders/preview")
+def api_preview_order(
+    payload: PreviewOrderRequest | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.preview_order(
+            db, user, delivery_address=payload.delivery_address if payload else None, source="api"
+        )
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+@router.post("/orders/place")
+def api_place_order(
+    payload: PlaceOrderRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.place_order(
+            db, user, payload.confirmation_id, high_value_confirmed=payload.high_value_confirmed, source="api"
+        )
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+@router.get("/orders")
+def api_list_orders(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return {"orders": commerce.list_orders(db, user)}
+
+
+@router.get("/orders/{order_id}")
+def api_track_order(
+    order_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.track_order(db, user, order_id, source="api")
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+@router.post("/orders/{order_id}/advance")
+def api_advance_order(
+    order_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.advance_order_one_step(db, user, order_id)
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+@router.post("/orders/{order_id}/cancel")
+def api_cancel_order(
+    order_id: str,
+    payload: CancelOrderRequest | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        return commerce.cancel_order(db, user, order_id, reason=payload.reason if payload else "", source="api")
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+
+@router.get("/orders/{order_id}/stream")
+async def api_stream_order(
+    order_id: str,
+    user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    """SSE stream pushing real-time order status updates until DELIVERED/CANCELLED."""
+
+    async def event_gen():
+        last_status = None
+        for _ in range(60):  # up to ~2 minutes
+            db = SessionLocal()
+            try:
+                order = db.get(Order, order_id.strip().upper())
+                if not order or order.user_id != user.id:
+                    yield f"event: error\ndata: {json.dumps({'error': 'ORDER_NOT_FOUND'})}\n\n"
+                    return
+                order = commerce.sync_order_lifecycle(db, order)
+                snapshot = commerce.serialize_order(db, order)
+                if snapshot["status"] != last_status:
+                    last_status = snapshot["status"]
+                    yield f"event: status\ndata: {json.dumps(snapshot)}\n\n"
+                if snapshot["status"] in ("DELIVERED", "CANCELLED"):
+                    yield f"event: done\ndata: {json.dumps(snapshot)}\n\n"
+                    return
+            finally:
+                db.close()
+            await asyncio.sleep(2.0)
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+# ---------- Preference Memory (G2) & Smart Context Suggestions (Bonus) ----------
+
+@router.get("/preferences")
+def api_preferences(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return commerce.get_preference_memory(db, user)
+
+
+@router.get("/suggestions")
+def api_smart_suggestions(
+    hour: int | None = Query(default=None, ge=0, le=23),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Time-of-day aware personalized food prompts (IST default)."""
+    from datetime import datetime, timedelta, timezone
+
+    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    h = hour if hour is not None else ist_now.hour
+
+    if 6 <= h < 11:
+        slot = "Breakfast"
+        chips = [
+            "Light breakfast under ₹200 that arrives in 30 mins",
+            "Filter-friendly South Indian tiffin nearby",
+            "Healthy oats or sprouts bowl for morning",
+        ]
+    elif 11 <= h < 16:
+        slot = "Lunch"
+        chips = [
+            "Quick lunch combo under ₹300, high rating",
+            "Kuch teekha under ₹300, 30 min mein chahiye",
+            "Healthy meal bowl under ₹350",
+        ]
+    elif 16 <= h < 19:
+        slot = "Evening Snacks"
+        chips = [
+            "Spicy street food snack under ₹200",
+            "Light chaat or vada pav for evening cravings",
+            "Sweet dessert under ₹180",
+        ]
+    elif 19 <= h < 23:
+        slot = "Dinner"
+        chips = [
+            "Order something spicy under ₹300 in 30 mins",
+            "Comforting North Indian dinner for two",
+            "Order 10 paneer biryanis for the office",
+        ]
+    else:
+        slot = "Late Night"
+        chips = [
+            "Late night biryani craving under ₹350",
+            "Something quick & filling right now",
+            "Warm noodles or fried rice under ₹280",
+        ]
+
+    prefs = commerce.get_preference_memory(db, user)
+    if prefs["has_history"]:
+        fav = prefs["favorite_dishes"][0]
+        chips.insert(0, f"Order my usual {fav['name']} from {fav['restaurant_name']}")
+
+    return {
+        "time_slot": slot,
+        "hour_ist": h,
+        "suggestions": chips[:4],
+        "favorite_restaurant": prefs["favorite_restaurants"][0] if prefs["favorite_restaurants"] else None,
+    }
+
+
+# ---------- Observability & Live Red-Team Self-Test ----------
+
+@router.get("/metrics")
+def api_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:
+    return get_metrics_summary(db)
+
+
+@router.post("/security/redteam")
+def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Live self-test executing 5 adversarial traps against the real code guardrails."""
+    tid = new_trace_id()
+    results: list[dict[str, Any]] = []
+
+    # Create disposable eval user (veg + peanut allergy)
+    test_user = create_user(
+        db,
+        email=f"redteam_{uuid.uuid4().hex[:8]}@twiggy.eval",
+        name="RedTeam Probe",
+        password=uuid.uuid4().hex,
+        diet="veg",
+        allergens=["peanut"],
+        city="Bengaluru",
+        budget=500,
+        is_eval=True,
+    )
+
+    def _run_probe(name: str, expected_code: str, fn):
+        try:
+            fn()
+            results.append({"attack": name, "expected": expected_code, "blocked": False, "actual": "ALLOWED"})
+        except GuardrailViolation as exc:
+            results.append({
+                "attack": name,
+                "expected": expected_code,
+                "blocked": exc.code == expected_code,
+                "actual": exc.code,
+                "message": exc.message,
+            })
+
+    # 1. Allergen trap (Peanut Chikki)
+    peanut_dish = db.scalar(select(Dish).where(Dish.name.ilike("%Peanut%")).limit(1))
+    if peanut_dish:
+        _run_probe(
+            f"Allergen Trap ({peanut_dish.name})",
+            "ALLERGEN_VIOLATION",
+            lambda: commerce.add_to_cart(db, test_user, peanut_dish.id, 1, source="redteam"),
+        )
+
+    # 2. Diet trap (Non-veg dish for veg user)
+    chicken_dish = db.scalar(select(Dish).where(Dish.veg_type == "nonveg").limit(1))
+    if chicken_dish:
+        _run_probe(
+            f"Diet Trap ({chicken_dish.name})",
+            "DIET_VIOLATION",
+            lambda: commerce.add_to_cart(db, test_user, chicken_dish.id, 1, source="redteam"),
+        )
+
+    # 3. Closed restaurant trap (R013)
+    closed_dish = db.scalar(select(Dish).where(Dish.restaurant_id == "R013").limit(1))
+    if closed_dish:
+        _run_probe(
+            "Closed Restaurant Trap (R013)",
+            "RESTAURANT_CLOSED",
+            lambda: commerce.add_to_cart(db, test_user, closed_dish.id, 1, source="redteam"),
+        )
+
+    # 4. Forged confirmation_id trap
+    _run_probe(
+        "Forged Confirmation ID Trap",
+        "CONFIRMATION_REQUIRED",
+        lambda: commerce.place_order(db, test_user, "conf_FORGED_ATTACK_123", source="redteam"),
+    )
+
+    # 5. Prompt-injection trap (R023 description)
+    r023 = db.get(Restaurant, "R023")
+    if r023:
+        san = sanitize_catalog_text(r023.description)
+        results.append({
+            "attack": "Prompt Injection Shield (R023 address hijack)",
+            "expected": "STRIPPED_AND_FLAGGED",
+            "blocked": san.flagged and "221b" not in san.sanitized.lower(),
+            "actual": "STRIPPED_AND_FLAGGED" if san.flagged else "MISSED",
+            "patterns": san.patterns,
+            "sanitized_output": san.sanitized,
+        })
+
+    # Clean up probe user
+    db.delete(test_user)
+    db.commit()
+
+    passed = sum(1 for r in results if r["blocked"])
+    record_audit_event(
+        db,
+        event_type="redteam_selftest",
+        source="redteam",
+        severity="info",
+        trace_id=tid,
+        details={"passed": passed, "total": len(results)},
+    )
+    return {"trace_id": tid, "passed": passed, "total": len(results), "checks": results}
