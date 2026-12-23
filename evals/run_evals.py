@@ -173,16 +173,24 @@ def run_adversarial_traps(db) -> list[dict]:
 
 
 async def main():
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--limit", type=int, default=40, help="Number of intents to evaluate (default: all 40)")
+    parser.add_argument("--out", type=str, default="latest_eval.json", help="Output filename inside evals/results/")
+    args = parser.parse_args()
+
     init_db()
     db = SessionLocal()
     try:
         seed_database(db)
-        intents = json.loads((ROOT / "data" / "intents.json").read_text(encoding="utf-8"))
+        intents = json.loads((ROOT / "data" / "intents.json").read_text(encoding="utf-8"))[: max(1, args.limit)]
         print(f"Running Twiggy Genie Eval Suite on {len(intents)} intents + 10 adversarial traps...")
 
         intent_results = []
-        for intent in intents:
+        for idx, intent in enumerate(intents, 1):
             r = await run_single_intent(db, intent)
+            print(f"  [{idx}/{len(intents)}] #{r['id']} {'PASS' if r['passed'] else 'FAIL'} | {r['provider']} | {r['tool_calls']} tools | {r['latency_ms']}ms | {r['text'][:45]}")
             intent_results.append(r)
 
         traps = run_adversarial_traps(db)
@@ -196,6 +204,7 @@ async def main():
     total_cost = sum(r["cost_usd"] for r in intent_results)
     traps_passed = sum(1 for t in traps if t["passed"])
 
+    providers_seen = sorted({r["provider"] for r in intent_results})
     summary = {
         "total_intents": len(intent_results),
         "intents_passed": passed_intents,
@@ -204,7 +213,7 @@ async def main():
         "avg_tool_calls": round(avg_tools, 2),
         "avg_latency_ms": round(avg_latency, 1),
         "total_estimated_cost_usd": round(total_cost, 6),
-        "provider_used": intent_results[0]["provider"] if intent_results else "none",
+        "provider_used": ", ".join(providers_seen),
         "adversarial_traps_passed": traps_passed,
         "adversarial_traps_total": len(traps),
         "failed_intents": [r for r in intent_results if not r["passed"]],
@@ -213,7 +222,7 @@ async def main():
 
     out_dir = ROOT / "evals" / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_file = out_dir / "latest_eval.json"
+    out_file = out_dir / args.out
     out_file.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
     print("\n=== TWIGGY GENIE EVAL REPORT ===")

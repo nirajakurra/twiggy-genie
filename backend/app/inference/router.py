@@ -54,25 +54,22 @@ def get_configured_providers() -> list[ProviderSpec]:
     s = get_settings()
     providers: list[ProviderSpec] = []
     if s.gemini_api_key.strip():
-        primary = s.gemini_model.strip() or "gemini-3.1-flash-lite"
-        providers.append(
-            ProviderSpec(
-                name="gemini",
-                model=primary,
-                base_url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                api_key=s.gemini_api_key.strip(),
+        key = s.gemini_api_key.strip()
+        primary = s.gemini_model.strip() or "gemini-3.8-flash"
+        # Latest flagship Gemini 3.x cascade: highest model first, auto-failover if 429/503/timeout
+        chain = [primary]
+        for fallback_model in ("gemini-3.5-flash", "gemini-3.1-flash-lite"):
+            if fallback_model not in chain:
+                chain.append(fallback_model)
+        for idx, model_name in enumerate(chain):
+            providers.append(
+                ProviderSpec(
+                    name="gemini" if idx == 0 else "gemini-fallback",
+                    model=model_name,
+                    base_url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                    api_key=key,
+                )
             )
-        )
-        # Fast secondary Gemini model fallback for zero-downtime resilience
-        secondary = "gemini-3.5-flash-lite" if primary != "gemini-3.5-flash-lite" else "gemini-3.1-flash-lite"
-        providers.append(
-            ProviderSpec(
-                name="gemini-fallback",
-                model=secondary,
-                base_url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                api_key=s.gemini_api_key.strip(),
-            )
-        )
     if s.groq_api_key.strip():
         providers.append(
             ProviderSpec(
@@ -113,7 +110,7 @@ async def route_chat_completion(
     tools: list[dict[str, Any]] | None = None,
     *,
     temperature: float = 0.2,
-    timeout_seconds: float = 25.0,
+    timeout_seconds: float = 12.0,
 ) -> LLMCallResult | None:
     """Attempts each configured LLM provider in priority order with retry + backoff.
 

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Database, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
 import { api, setStoredToken } from '../api';
 import type { CatalogMeta, UserProfile } from '../types';
 
 interface Props {
-  onAuthenticated: (user: UserProfile) => void;
+  onAuthenticated: (user: UserProfile, initialPrompt?: string) => void;
 }
 
 export function AuthPage({ onAuthenticated }: Props) {
@@ -17,6 +17,7 @@ export function AuthPage({ onAuthenticated }: Props) {
   const [city, setCity] = useState('Bengaluru');
   const [allergens, setAllergens] = useState('');
   const [budget, setBudget] = useState(500);
+  const [demoPrompt, setDemoPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -53,13 +54,13 @@ export function AuthPage({ onAuthenticated }: Props) {
     }
   };
 
-  const quickLogin = async (demoEmail: string, demoPw: string) => {
+  const quickLogin = async (demoEmail: string, demoPw: string, prompt?: string) => {
     setErr('');
     setBusy(true);
     try {
       const res = await api.login(demoEmail, demoPw);
       setStoredToken(res.token);
-      onAuthenticated(res.user);
+      onAuthenticated(res.user, prompt);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -69,34 +70,82 @@ export function AuthPage({ onAuthenticated }: Props) {
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-white">
-      {/* Cinematic Full-Bleed Culinary Photography Half */}
-      <div className="lg:col-span-7 relative min-h-[380px] lg:min-h-screen overflow-hidden bg-[#0F0F11]">
+      {/* Left: Clear Problem + Solution + Highlighted Live Chat Box Preview */}
+      <div className="lg:col-span-7 relative min-h-[520px] lg:min-h-screen overflow-hidden bg-[#0E0E10]">
         <img
-          src="/images/biryani.jpg"
+          src="/images/dishes/hyderabadi_chicken_biryani.jpg"
           alt="Hyderabadi Dum Biryani"
-          className="absolute inset-0 w-full h-full object-cover opacity-80"
+          className="absolute inset-0 w-full h-full object-cover opacity-35"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/75 to-black/65" />
 
-        <div className="relative z-10 h-full p-8 sm:p-14 flex flex-col justify-between text-white">
-          <div className="text-2xl font-extrabold tracking-tight">
-            twiggy<span className="text-orange-500">.</span>
+        <div className="relative z-10 h-full p-8 sm:p-12 flex flex-col justify-between text-white gap-8">
+          <div className="flex items-center justify-between gap-4">
+            <div className="text-2xl font-extrabold tracking-tight">
+              twiggy<span className="text-orange-500">.</span>
+            </div>
+            <span className="rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-medium text-white/85">
+              India AI Open · Round 2 · MCP v2
+            </span>
           </div>
 
-          <div className="max-w-lg space-y-5 my-12">
-            <h1 className="text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.03]">
-              Dinner, decided in seconds.
-            </h1>
-            <p className="text-base text-white/80 leading-relaxed">
-              Order across {meta?.stats.restaurants ?? 120} kitchens with an AI agent that respects your diet, blocks allergens in code, and confirms before every checkout.
-            </p>
-            <div className="flex flex-wrap gap-6 pt-2 text-xs text-white/75">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                {meta ? `${meta.stats.flagged_injections} injections neutralized` : 'Prompt-injection defense'}
-              </span>
-              <span>Remote MCP v2</span>
-              <span>Zero allergen leaks</span>
+          <div className="max-w-xl space-y-6">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-orange-400">
+                <Sparkles className="w-3.5 h-3.5" />
+                Problem → Solution
+              </div>
+              <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.08]">
+                Order food from any AI assistant — <span className="text-orange-400">safely, over MCP.</span>
+              </h1>
+              <p className="text-sm sm:text-base text-white/75 leading-relaxed">
+                <strong className="text-white">Problem:</strong> Ordering food through AI risks allergen leaks, broken diets, skipped confirmations, and prompt injections hidden in restaurant text.
+                <br />
+                <strong className="text-white">Solution:</strong> Twiggy exposes its live commerce backend as a remote <code className="font-mono text-orange-300 text-xs">/mcp</code> server where every safety rule is enforced in Python code — not just prompts.
+              </p>
+            </div>
+
+            {/* HIGHLIGHTED Interactive Chat Box Right on Entry */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                quickLogin('demo@twiggy.ai', 'Demo@1234', demoPrompt.trim() || 'order something spicy under 300 that arrives in 30 mins, no peanuts, I am veg');
+              }}
+              className="rounded-2xl bg-white p-2 pl-4 flex items-center gap-2 shadow-[0_0_0_4px_rgba(249,115,22,0.35),0_20px_50px_rgba(0,0,0,0.45)]"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <input
+                value={demoPrompt}
+                onChange={(e) => setDemoPrompt(e.target.value)}
+                placeholder='Ask Genie: "spicy veg under ₹300 in 30 mins, no peanuts"'
+                className="flex-1 bg-transparent text-sm text-[#111] placeholder:text-neutral-400 outline-none min-w-0 py-2"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 text-xs font-bold transition shrink-0 flex items-center gap-1.5"
+              >
+                Try Live <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </form>
+
+            {/* 3-Piece Architecture Pills (Matches AccioJob Brief!) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl bg-white/10 border border-white/15 p-3 backdrop-blur-sm">
+                <Database className="w-4 h-4 text-orange-400 mb-1.5" />
+                <div className="font-bold">1. Commerce API</div>
+                <div className="text-white/65 text-[11px]">{meta?.stats.restaurants ?? 120} kitchens · {meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes</div>
+              </div>
+              <div className="rounded-xl bg-white/10 border border-white/15 p-3 backdrop-blur-sm">
+                <Terminal className="w-4 h-4 text-emerald-400 mb-1.5" />
+                <div className="font-bold">2. Remote /mcp</div>
+                <div className="text-white/65 text-[11px]">8 typed tools · Bearer auth</div>
+              </div>
+              <div className="rounded-xl bg-white/10 border border-white/15 p-3 backdrop-blur-sm">
+                <ShieldCheck className="w-4 h-4 text-sky-400 mb-1.5" />
+                <div className="font-bold">3. Genie Agent</div>
+                <div className="text-white/65 text-[11px]">Guardrails in code · {meta?.stats.flagged_injections ?? 8} injections blocked</div>
+              </div>
             </div>
           </div>
 
@@ -106,15 +155,15 @@ export function AuthPage({ onAuthenticated }: Props) {
         </div>
       </div>
 
-      {/* Ultra-Clean Pure White Sign-In Half */}
+      {/* Right: Clean Sign-In / Sign-Up Form */}
       <div className="lg:col-span-5 flex items-center justify-center p-8 sm:p-14">
-        <div className="w-full max-w-sm space-y-7">
+        <div className="w-full max-w-sm space-y-6">
           <div>
             <h2 className="text-3xl font-bold tracking-[-0.03em] text-[#111]">
               {mode === 'login' ? 'Sign in' : 'Join Twiggy'}
             </h2>
             <p className="text-sm text-neutral-500 mt-1">
-              {mode === 'login' ? 'Continue with a demo account or your email.' : 'Set your food preferences once.'}
+              {mode === 'login' ? 'Jump straight in with a demo account or email.' : 'Set your food preferences once.'}
             </p>
           </div>
 
@@ -126,8 +175,8 @@ export function AuthPage({ onAuthenticated }: Props) {
               className="w-full rounded-2xl bg-[#F6F6F4] hover:bg-neutral-200/70 px-4 py-3.5 flex items-center justify-between transition"
             >
               <div className="text-left">
-                <div className="text-sm font-bold text-[#111]">Continue as Aarav</div>
-                <div className="text-xs text-neutral-500">Vegetarian · Bengaluru · ₹500 budget</div>
+                <div className="text-sm font-bold text-[#111]">Continue as Aarav (Demo)</div>
+                <div className="text-xs text-neutral-500">demo@twiggy.ai · Vegetarian · Bengaluru · ₹500</div>
               </div>
               <ArrowRight className="w-4 h-4 text-neutral-500" />
             </button>
@@ -138,8 +187,8 @@ export function AuthPage({ onAuthenticated }: Props) {
               className="w-full rounded-2xl bg-[#F6F6F4] hover:bg-neutral-200/70 px-4 py-3.5 flex items-center justify-between transition"
             >
               <div className="text-left">
-                <div className="text-sm font-bold text-[#111]">Continue as Diya</div>
-                <div className="text-xs text-neutral-500">Jain · Mumbai · ₹600 budget</div>
+                <div className="text-sm font-bold text-[#111]">Continue as Diya (Demo)</div>
+                <div className="text-xs text-neutral-500">jain@twiggy.ai · Jain · Mumbai · ₹600</div>
               </div>
               <ArrowRight className="w-4 h-4 text-neutral-500" />
             </button>

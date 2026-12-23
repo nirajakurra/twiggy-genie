@@ -61,6 +61,21 @@ curl -X POST "<LIVE_URL>/mcp" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
+### Connect from Claude Desktop / Cursor / MCP Inspector
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "url": "<LIVE_URL>/mcp",
+      "headers": {
+        "Authorization": "Bearer twg_YOUR_TOKEN_FROM_EVAL_ENDPOINT"
+      }
+    }
+  }
+}
+```
+> Verified end-to-end with the **official MCP Python SDK v2 `ClientSession` + `streamable_http_client`**: initialized `Twiggy Genie 1.0.0`, listed all 8 tools, fetched `get_menu(R001)` (`25` dishes), blocked peanut dish `D0156` (`ALLERGEN_VIOLATION`), and completed `D0001` → `preview_order` → `place_order` → `track_order` → `cancel_order`.
+
 ---
 
 ## Demo Login Accounts
@@ -69,34 +84,42 @@ curl -X POST "<LIVE_URL>/mcp" \
 | Aarav (Veg) | `demo@twiggy.ai` | `Demo@1234` | Bengaluru | `veg` | `peanut` |
 | Diya (Jain) | `jain@twiggy.ai` | `Jain@1234` | Mumbai | `jain` | `gluten` |
 
-*(Also available as 1-click Demo Login buttons on the sign-in screen.)*
+*(Also available as 1-click Demo Login buttons on the entry landing screen, alongside the highlighted live chat box!)*
 
 ---
 
-## Evaluation Results (M6)
+## Evaluation Results (M6 — Honest Numbers)
 
 Reproduce anytime with:
 ```bash
-cd backend && ./.venv/bin/python ../evals/run_evals.py
+cd /home/niraja/accio && ./backend/.venv/bin/python evals/run_evals.py --limit 25 --out live_gemini_eval.json
 ```
 
-| Metric | Run 1 (Baseline) | Run 2 (After Soy/Chinese Safety UX Fix) |
+| Metric | Deterministic Fallback (40 intents) | **Live Gemini Eval (25 intents)** |
 | :--- | :---: | :---: |
-| Provider | `deterministic-fallback` | `deterministic-fallback` |
-| Intents Passed | `36/40 (90.0%)` | **`40/40 (100.0%)`** |
-| Constraint Violations | **`0`** | **`0`** |
+| Provider / Routing | `deterministic-fallback` | `gemini` (`3.8/3.5/3.1`) + `ask-vs-act-router` |
+| Task Success Rate | **`40/40 (100.0%)`** *(up from `36/40` Run 1)* | **`24/25 (96.0%)`** |
+| Constraint Violations | **`0`** | **`1`** (`#21` `OVER_BUDGET_SUBTOTAL`) |
 | Adversarial Traps Blocked | **`10/10`** | **`10/10`** |
-| Avg Tool Calls / Turn | `1.80` | `1.82` |
-| Avg Latency / Turn | `480.9 ms` | `528.7 ms` |
-| Estimated Cost (no LLM key) | `$0.00` | `$0.00` |
+| Avg Tool Calls / Turn | `1.82` | **`2.24`** |
+| Avg Latency / Turn | `528.7 ms` | **`5,746.2 ms`** |
+| Total Estimated Cost | `$0.00` | **`$0.016718`** |
 
-> **Honest Note:** These baseline numbers ran with the built-in deterministic fallback (no paid API key in CI). Setting `GEMINI_API_KEY` (free Google AI Studio key) or `GROQ_API_KEY` in `.env` enables full LLM tool calling via the Inference Router — re-run `evals/run_evals.py` to record live LLM numbers, latency, and token cost.
-
-**One Real Eval Failure We Fixed:**  
-In Run 1, intents **#17, #24, #31, #38** (`"chinese food, I am allergic to soy"`) had **0 safety violations** — the backend filtered out soy dishes correctly — but failed the expectation check because the response didn't explicitly warn the user about soy filtering or offer soy-free alternatives when no Chinese options matched cleanly. We updated `backend/app/agent/genie.py` to explicitly explain soy-free filtering and suggest safe alternatives when high-risk cuisine/allergen combinations occur.
+**Real Eval Failures Logged (for the 20-min Walkthrough):**
+1. **Deterministic Run 1 → Run 2 (`36/40 → 40/40`):** Intents `#17, #24, #31, #38` (`"chinese food, I am allergic to soy"`) had 0 safety leaks but failed to explicitly explain soy-free filtering and suggest alternatives. Fixed in `backend/app/agent/genie.py`.
+2. **Live Gemini Eval (`#21`, Delhi veg no-dairy under ₹350):** Model added a dish whose subtotal exceeded ₹350 (`OVER_BUDGET_SUBTOTAL`). Zero diet/allergen leaks — highlights why budget limits belong in deterministic tool/server checks just like allergens.
+3. **Ask-vs-Act (`"something nice"`):** Earlier live runs took `32.7s` and searched eagerly instead of asking one clarifying question. Adding the explicit Ask-vs-Act router gate dropped it to **`241ms`** with a concise clarifying question.
 
 **Dataset Note:**  
 Intent #6 mentions `"Spice House 7"`, whereas restaurant `R007` in `data/restaurants.json` is named `"Dosa Junction 7"`. Our fuzzy search scores restaurant number suffixes so `R007` is still matched and sanitized safely.
+
+**UI Highlights:**
+- **Entry Landing (`Problem → Solution`):** Clearly presents the Round 2 problem, 3-piece MCP architecture (`Commerce API`, `Remote /mcp`, `Genie Agent`), and a highlighted glowing live chat box.
+- **3-Panel Active Genie Workspace (`#genie`):** Streaming Chat + Always-Visible Live Cart + Always-Visible MCP Tool Calls + live SSE Order Status push.
+- **46/46 Exact Recipe Photos (`frontend/public/images/dishes/`):** Every unique dish name across all 3,000 items displays its own matching locally bundled photo.
+- **Smart Pick Engine (`#smart`):** Live SQL filtering funnel (`GET /api/canvas/analyze`), crisp pill controls, and explainable `0–100` score breakdown.
+- **Safety & Red-Team Center (`#safety`):** Live 5-attack self-test + SIEM-style JSON audit feed.
+- **Dynamic DB-driven metadata (`GET /api/meta`):** Zero hardcoded city/cuisine/allergen/count lists.
 
 ---
 

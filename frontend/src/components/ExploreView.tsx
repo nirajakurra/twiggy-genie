@@ -319,13 +319,15 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                           </div>
                           <div className="font-bold text-sm text-ink">{d.name}</div>
                           <div className="font-semibold text-sm text-ink">₹{d.price}</div>
-                          <div className="text-xs text-neutral-500 flex items-center gap-2">
+                          <div className="text-xs text-neutral-500 flex flex-wrap items-center gap-2">
                             <span className="flex items-center gap-0.5">
                               <Flame className={`w-3 h-3 ${d.spice_level >= 3 ? 'text-orange-500' : 'text-neutral-300'}`} />
                               Spice {d.spice_level}/5
                             </span>
                             <span>·</span>
                             <span>{d.eta_minutes} min</span>
+                            <span>·</span>
+                            <span className="font-mono text-[10px] text-neutral-400">{d.id}</span>
                             {d.allergens.length > 0 && <><span>·</span><span>{d.allergens.join(', ')}</span></>}
                           </div>
                           {!safe && d.safety_warnings?.[0] && (

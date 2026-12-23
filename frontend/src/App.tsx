@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowUp,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Clock,
   LogOut,
   Mic,
   MicOff,
   Minus,
   Plus,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Star,
@@ -57,7 +57,6 @@ function renderReply(text: string) {
     const isH = trimmed.startsWith('### ') || trimmed.startsWith('## ');
     const isSubBullet = rawLine.startsWith('  *') || rawLine.startsWith('  -');
     const clean = trimmed.replace(/^#{2,3}\s*/, '').replace(/^[-*]\s+/, '• ');
-    // Parse **bold**, *italic*, and `code` cleanly
     const tokens = clean.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
     return (
       <p
@@ -73,35 +72,6 @@ function renderReply(text: string) {
       </p>
     );
   });
-}
-
-function ToolSteps({ items }: { items: ToolTraceItem[] }) {
-  const [open, setOpen] = useState(false);
-  if (!items || items.length === 0) return null;
-  const ms = Math.round(items.reduce((s, t) => s + (t.latency_ms || 0), 0));
-  return (
-    <div className="mb-2">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-ink transition"
-      >
-        {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-        <span>{items.length} MCP action{items.length === 1 ? '' : 's'}{ms > 0 ? ` · ${ms}ms` : ''}</span>
-      </button>
-      {open && (
-        <div className="mt-2 space-y-1.5 rounded-2xl bg-[#F6F6F4] p-3 text-xs">
-          {items.map((t, i) => (
-            <div key={i} className="flex items-center justify-between gap-2 font-mono text-[11px]">
-              <span className="text-ink font-semibold truncate">{t.tool}()</span>
-              <span className={t.ok === false ? 'text-rose-700' : 'text-emerald-700'}>
-                {t.ok === false ? t.error_code || 'BLOCKED' : `${t.latency_ms ?? 0}ms`}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function App() {
@@ -206,7 +176,7 @@ export default function App() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, sending]);
 
-  // Live SSE order status updates
+  // Live SSE order status push (both Orders view & active Genie chat — G3!)
   useEffect(() => {
     if (!user) return;
     const active = orders.find((o) => !['DELIVERED', 'CANCELLED'].includes(o.status));
@@ -226,9 +196,10 @@ export default function App() {
     return () => es.close();
   }, [user, orders.map((o) => `${o.order_id}:${o.status}`).join('|')]);
 
-  const sendMessage = async (override?: string) => {
+  const sendMessage = async (override?: string, targetUser?: UserProfile) => {
+    const activeUser = targetUser || user;
     const text = (override ?? input).trim();
-    if (!text || sending || !user) return;
+    if (!text || sending || !activeUser) return;
     navigate('genie');
     setInput('');
     setSending(true);
@@ -278,7 +249,7 @@ export default function App() {
           utt.lang = 'en-IN';
           window.speechSynthesis.speak(utt);
         }
-        loadAll();
+        loadAll(activeUser);
       },
       onError: (msg) => setMessages((prev) => prev.map((m) => (m.id === aId ? { ...m, content: `Error: ${msg}` } : m))),
     });
@@ -344,24 +315,28 @@ export default function App() {
   if (!user) {
     return (
       <AuthPage
-        onAuthenticated={(u) => {
+        onAuthenticated={(u, initialPrompt) => {
           setUser(u);
           setMessages([]);
           setConversationId(null);
           navigate('genie');
           loadAll(u);
+          if (initialPrompt) {
+            setTimeout(() => sendMessage(initialPrompt, u), 120);
+          }
         }}
       />
     );
   }
 
   const firstName = user.name.split(' ')[0];
-  const activeOrders = orders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).length;
+  const activeOrders = orders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status));
+  const latestActiveOrder = activeOrders[0];
   const cartPrimaryDish = cart?.items?.[0];
 
   return (
     <div className="min-h-screen bg-white text-[#111] flex flex-col">
-      {/* ===== ULTRA-CLEAN FULL-WIDTH TOP NAV (Airbnb x Uber Eats craft) ===== */}
+      {/* ===== CLEAN TOP NAV ===== */}
       <header className="sticky top-0 z-30 h-[68px] bg-white/95 backdrop-blur border-b border-neutral-100 px-5 sm:px-8 flex items-center justify-between gap-4">
         <button onClick={() => navigate('genie')} className="text-xl font-extrabold tracking-[-0.03em] text-[#111] shrink-0">
           twiggy<span className="text-orange-500">.</span>
@@ -372,7 +347,7 @@ export default function App() {
             { id: 'genie' as Tab, label: 'Genie' },
             { id: 'explore' as Tab, label: 'Explore' },
             { id: 'smart' as Tab, label: 'Smart Pick' },
-            { id: 'orders' as Tab, label: activeOrders > 0 ? `Orders (${activeOrders})` : 'Orders' },
+            { id: 'orders' as Tab, label: activeOrders.length > 0 ? `Orders (${activeOrders.length})` : 'Orders' },
             { id: 'safety' as Tab, label: 'Safety' },
           ].map(({ id, label }) => {
             const active = tab === id;
@@ -402,6 +377,7 @@ export default function App() {
           <div className="relative">
             <button
               onClick={() => setMenuOpen((v) => !v)}
+              aria-label="User menu"
               className="w-9 h-9 rounded-full bg-[#F2F2F0] text-xs font-bold text-[#111] flex items-center justify-center hover:bg-neutral-200 transition"
             >
               {firstName[0]?.toUpperCase()}
@@ -443,7 +419,7 @@ export default function App() {
       {notice && (
         <div className="bg-[#111] text-white px-4 py-2 text-center text-xs font-medium flex items-center justify-center gap-3">
           <span>{notice}</span>
-          <button onClick={() => setNotice('')}><X className="w-3.5 h-3.5 opacity-70 hover:opacity-100" /></button>
+          <button onClick={() => setNotice('')} aria-label="Dismiss message"><X className="w-3.5 h-3.5 opacity-70 hover:opacity-100" /></button>
         </div>
       )}
 
@@ -454,7 +430,7 @@ export default function App() {
           meta={meta}
           initialRestaurantId={openRestId}
           onClearInitial={() => setOpenRestId(null)}
-          onCartUpdated={(c) => { setCart(c); }}
+          onCartUpdated={setCart}
           onAskGenie={(p) => sendMessage(p)}
         />
       ) : tab === 'smart' ? (
@@ -469,62 +445,67 @@ export default function App() {
       ) : tab === 'safety' ? (
         <SecurityView />
       ) : messages.length === 0 ? (
-        /* ===== GENIE HOME: FULL-BLEED CINEMATIC CULINARY HERO + AIRBNB SECTIONS ===== */
+        /* ===== GENIE HOME: CLEAR PROBLEM/SOLUTION + HIGHLIGHTED CHAT BOX + POPULAR GRID ===== */
         <main className="flex-1">
-          <section className="relative h-[440px] sm:h-[470px] overflow-hidden bg-[#111]">
+          <section className="relative h-[460px] sm:h-[490px] overflow-hidden bg-[#0F0F11]">
             <img
-              src="/images/dosa.jpg"
+              src="/images/dishes/masala_dosa.jpg"
               alt="Crispy Masala Dosa"
-              className="absolute inset-0 w-full h-full object-cover opacity-75"
+              className="absolute inset-0 w-full h-full object-cover opacity-55"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/45" />
 
-            <div className="relative z-10 h-full max-w-4xl mx-auto px-5 sm:px-8 flex flex-col justify-center items-center text-center text-white space-y-6">
-              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300">
-                {suggestions.time_slot} in {user.city}
+            <div className="relative z-10 h-full max-w-4xl mx-auto px-5 sm:px-8 flex flex-col justify-center items-center text-center text-white space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur border border-white/20 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-orange-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Twiggy MCP Agent · {suggestions.time_slot} in {user.city}
               </div>
+
               <h1 className="text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.05]">
                 What sounds good, {firstName}?
               </h1>
 
-              {/* Sleek Floating Command Bar */}
+              <p className="text-sm sm:text-base text-white/80 max-w-2xl leading-relaxed">
+                Order from any AI over remote <code className="font-mono text-orange-300 text-xs">/mcp</code> — allergens, diets, closed kitchens, budgets &amp; prompt injections enforced in code.
+              </p>
+
+              {/* HIGHLIGHTED, UNMISTAKABLE AI CHAT BOX */}
               <form
                 onSubmit={(e) => { e.preventDefault(); sendMessage(); }}
-                className="w-full max-w-2xl rounded-full bg-white text-[#111] shadow-2xl p-2 pl-5 flex items-center gap-2"
+                className="w-full max-w-2xl rounded-full bg-white text-[#111] shadow-[0_0_0_5px_rgba(249,115,22,0.40),0_25px_55px_rgba(0,0,0,0.5)] p-2 pl-5 flex items-center gap-2"
               >
-                <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
+                <Sparkles className="w-5 h-5 text-orange-500 shrink-0" />
                 <input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder='Try "spicy veg under ₹300 in 30 mins" or "kuch teekha"'
-                  className="flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-400 min-w-0"
+                  placeholder='Ask Genie: "spicy veg under ₹300 in 30 mins" or "kuch teekha"'
+                  className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-neutral-400 min-w-0 py-1"
                 />
                 <button
                   type="button"
                   onClick={toggleVoice}
+                  aria-label="Speak your order"
                   className={`p-2.5 rounded-full transition shrink-0 ${
                     listening ? 'bg-rose-600 text-white animate-pulse' : 'text-neutral-500 hover:bg-neutral-100'
                   }`}
-                  title="Speak your order"
                 >
                   {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
                 <button
                   type="submit"
                   disabled={!input.trim() || sending}
-                  className="rounded-full bg-[#111] hover:bg-orange-600 text-white px-5 py-2.5 text-xs font-bold transition disabled:opacity-40 shrink-0"
+                  className="rounded-full bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 text-xs font-bold transition disabled:opacity-50 shrink-0 shadow-sm"
                 >
-                  Ask
+                  Ask Genie
                 </button>
               </form>
 
-              {/* Subtle Quick Suggestion Links */}
               <div className="flex flex-wrap justify-center gap-2 text-xs">
                 {suggestions.suggestions.slice(0, 3).map((s, i) => (
                   <button
                     key={i}
                     onClick={() => sendMessage(s)}
-                    className="rounded-full bg-white/15 backdrop-blur border border-white/20 px-4 py-1.5 text-white hover:bg-white hover:text-[#111] transition"
+                    className="rounded-full bg-white/15 backdrop-blur border border-white/25 px-4 py-1.5 text-white hover:bg-white hover:text-[#111] transition"
                   >
                     {s}
                   </button>
@@ -533,7 +514,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* Airbnb-Grade Borderless Popular Kitchens Section */}
+          {/* Popular Kitchens Section with Exact Recipe Photos */}
           <section className="max-w-7xl mx-auto px-5 sm:px-8 py-14 space-y-6">
             <div className="flex items-end justify-between gap-4">
               <div>
@@ -541,7 +522,7 @@ export default function App() {
                   Popular in {user.city}
                 </h2>
                 <p className="text-sm text-neutral-500 mt-1">
-                  Hand-picked safe matches from {meta?.stats.restaurants ?? 120} kitchens, updated live.
+                  Exact recipe photos &amp; live ETA from {meta?.stats.restaurants ?? 120} kitchens ({meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes).
                 </p>
               </div>
               <button
@@ -566,7 +547,7 @@ export default function App() {
                     <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-neutral-100">
                       <img
                         src={img}
-                        alt={r.name}
+                        alt={r.sample_dishes?.[0]?.name || r.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#111] shadow-sm flex items-center gap-1">
@@ -591,109 +572,224 @@ export default function App() {
           </section>
         </main>
       ) : (
-        /* ===== ACTIVE CONVERSATION (Calm Full-Width Claude x Perplexity Stream) ===== */
-        <main className="flex-1 flex flex-col min-h-[calc(100vh-68px)] bg-white">
-          <div className="flex-1 max-w-2xl w-full mx-auto px-5 py-8 space-y-7">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-neutral-400">Active order chat</span>
-              <button
-                onClick={() => { setMessages([]); setConversationId(null); }}
-                className="text-xs font-semibold text-[#111] hover:text-orange-600"
-              >
-                + New order
-              </button>
-            </div>
+        /* ===== ACTIVE GENIE WORKSPACE: STREAMING CHAT + ALWAYS-VISIBLE TOOL CALLS + LIVE CART PANEL (AccioJob Architecture Spec!) ===== */
+        <main className="flex-1 bg-[#F8F8F6] min-h-[calc(100vh-68px)]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* LEFT: Streaming Chat + Highlighted Composer */}
+            <section className="lg:col-span-7 bg-white rounded-3xl border border-neutral-200/80 shadow-sm flex flex-col min-h-[600px] max-h-[calc(100vh-116px)]">
+              <div className="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="font-bold text-sm text-[#111]">Genie Streaming Chat</span>
+                  <span className="text-[11px] font-mono text-neutral-400">· /mcp</span>
+                </div>
+                <button
+                  onClick={() => { setMessages([]); setConversationId(null); }}
+                  className="text-xs font-semibold text-[#111] hover:text-orange-600"
+                >
+                  + New order
+                </button>
+              </div>
 
-            {messages.map((m) => (
-              <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'space-y-2'}>
-                {m.role === 'user' ? (
-                  <div className="max-w-[82%] rounded-3xl bg-[#F2F2F0] px-5 py-3 text-sm font-medium text-[#111]">
-                    {m.content}
+              <div className="flex-1 overflow-y-auto soft-scroll p-5 space-y-5">
+                {messages.map((m) => (
+                  <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'space-y-2'}>
+                    {m.role === 'user' ? (
+                      <div className="max-w-[82%] rounded-2xl bg-[#111] text-white px-4 py-2.5 text-sm font-medium">
+                        {m.content}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="space-y-1.5">
+                          {m.content ? renderReply(m.content) : (
+                            <span className="text-sm text-neutral-400 animate-pulse">Checking safe kitchens…</span>
+                          )}
+                        </div>
+
+                        {m.content.includes('Order Preview') && cartPrimaryDish && (
+                          <div className="mt-2 rounded-2xl bg-[#F6F6F4] p-3.5 flex flex-col sm:flex-row items-center gap-3.5 border border-neutral-200/70">
+                            <img
+                              src={getDishImage(cartPrimaryDish.name)}
+                              alt={cartPrimaryDish.name}
+                              className="w-full sm:w-24 h-20 rounded-xl object-cover shrink-0"
+                            />
+                            <div className="flex-1 min-w-0 w-full space-y-1">
+                              <div className="font-bold text-sm text-[#111] truncate">
+                                {cartPrimaryDish.quantity}× {cartPrimaryDish.name}
+                              </div>
+                              <div className="text-xs text-neutral-500">
+                                {cartPrimaryDish.restaurant_name} · ~{cart?.eta_minutes}m · Total ₹{cart?.total}
+                              </div>
+                              <div className="flex gap-2 pt-1">
+                                <button
+                                  onClick={() => sendMessage('yes')}
+                                  className="rounded-full bg-orange-500 hover:bg-orange-600 text-white px-4 py-1.5 text-xs font-bold transition"
+                                >
+                                  Yes, place order (₹{cart?.total})
+                                </button>
+                                <button
+                                  onClick={() => setInput('Swap for something less spicy')}
+                                  className="rounded-full bg-white border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-[#111]"
+                                >
+                                  Edit
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {m.provider && (
+                          <div className="text-[11px] font-mono text-neutral-400">
+                            {m.model} · {m.latency_ms ? `${(m.latency_ms / 1000).toFixed(2)}s` : ''}
+                            {m.estimated_cost_usd ? ` · $${m.estimated_cost_usd.toFixed(4)}` : ''}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="space-y-2">
-                    <ToolSteps items={m.tool_calls} />
-                    <div className="space-y-1.5">
-                      {m.content ? renderReply(m.content) : (
-                        <span className="text-sm text-neutral-400 animate-pulse">Checking safe kitchens…</span>
-                      )}
-                    </div>
+                ))}
 
-                    {m.content.includes('Order Preview') && cartPrimaryDish && (
-                      <div className="mt-3 rounded-2xl bg-[#F6F6F4] p-4 flex flex-col sm:flex-row items-center gap-4">
-                        <img
-                          src={getDishImage(cartPrimaryDish.name)}
-                          alt={cartPrimaryDish.name}
-                          className="w-full sm:w-28 h-24 rounded-xl object-cover shrink-0"
-                        />
-                        <div className="flex-1 min-w-0 w-full space-y-1">
-                          <div className="font-bold text-sm text-[#111] truncate">
-                            {cartPrimaryDish.quantity}× {cartPrimaryDish.name}
+                {/* G3: Live Order Status pushed into chat stream! */}
+                {latestActiveOrder && (
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs space-y-1.5">
+                    <div className="flex items-center justify-between font-bold text-emerald-900">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Live order: {latestActiveOrder.order_id}
+                      </span>
+                      <span className="font-mono">{latestActiveOrder.status}</span>
+                    </div>
+                    <div className="text-emerald-800">
+                      {latestActiveOrder.restaurant_name} · ₹{latestActiveOrder.total} · ETA ~{latestActiveOrder.eta_minutes}m
+                    </div>
+                    <button onClick={() => navigate('orders')} className="font-semibold text-emerald-900 underline underline-offset-2">
+                      Open full tracker →
+                    </button>
+                  </div>
+                )}
+
+                <div ref={chatEndRef} />
+              </div>
+
+              <div className="p-3.5 border-t border-neutral-100">
+                <form
+                  onSubmit={(e) => { e.preventDefault(); sendMessage(); }}
+                  className="rounded-full bg-white border-2 border-orange-400/70 shadow-[0_0_0_3px_rgba(249,115,22,0.12)] px-3 py-1.5 flex items-center gap-2"
+                >
+                  <button type="button" onClick={toggleVoice} aria-label="Speak" className={`p-2 rounded-full ${listening ? 'bg-rose-600 text-white animate-pulse' : 'text-neutral-500 hover:bg-neutral-100'}`}>
+                    {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  </button>
+                  <button type="button" onClick={() => setTtsOn((v) => !v)} aria-label="Toggle voice replies" className={`p-2 rounded-full ${ttsOn ? 'text-orange-600' : 'text-neutral-500 hover:bg-neutral-100'}`}>
+                    {ttsOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                  </button>
+                  <input
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder='Reply "yes", "make it two", or ask for something else…'
+                    className="flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-400"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!input.trim() || sending}
+                    aria-label="Send message"
+                    className="w-9 h-9 rounded-full bg-orange-500 text-white flex items-center justify-center hover:bg-orange-600 disabled:opacity-40 transition shrink-0"
+                  >
+                    <ArrowUp className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+            </section>
+
+            {/* RIGHT: ALWAYS-VISIBLE Live Cart Panel + Visible MCP Tool Calls */}
+            <aside className="lg:col-span-5 space-y-4">
+              {/* Live Cart Panel */}
+              <div className="bg-white rounded-3xl border border-neutral-200/80 shadow-sm p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 font-bold text-sm text-[#111]">
+                    <ShoppingBag className="w-4 h-4 text-orange-500" /> Live Cart
+                  </div>
+                  <span className="text-xs text-neutral-500">{cart?.item_count || 0} item(s)</span>
+                </div>
+
+                {!cart || cart.items.length === 0 ? (
+                  <p className="text-xs text-neutral-500 py-3">Empty bag. Ask Genie to search and add safe dishes.</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="divide-y divide-neutral-100 max-h-52 overflow-y-auto soft-scroll">
+                      {cart.items.map((item) => (
+                        <div key={item.dish_id} className="py-2.5 flex items-center gap-3">
+                          <img src={getDishImage(item.name)} alt={item.name} className="w-12 h-12 rounded-xl object-cover shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <div className="font-semibold text-xs text-[#111] truncate">{item.name}</div>
+                            <div className="text-[11px] text-neutral-500">₹{item.unit_price} · Spice {item.spice_level}/5</div>
                           </div>
-                          <div className="text-xs text-neutral-500">
-                            {cartPrimaryDish.restaurant_name} · {cart?.eta_minutes} min · Total ₹{cart?.total}
-                          </div>
-                          <div className="flex gap-2 pt-2">
-                            <button
-                              onClick={() => sendMessage('yes')}
-                              className="rounded-full bg-[#111] hover:bg-orange-600 text-white px-5 py-2 text-xs font-bold transition"
-                            >
-                              Confirm ₹{cart?.total}
-                            </button>
-                            <button
-                              onClick={() => setInput('Swap for something less spicy')}
-                              className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#111] hover:bg-neutral-200 transition"
-                            >
-                              Edit
-                            </button>
+                          <div className="flex items-center gap-1 bg-[#F6F6F4] rounded-full px-1.5 py-0.5 text-xs shrink-0">
+                            <button aria-label={`Decrease quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity - 1).then(setCart)}><Minus className="w-3 h-3" /></button>
+                            <span className="w-4 text-center font-bold">{item.quantity}</span>
+                            <button aria-label={`Increase quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity + 1).then(setCart)}><Plus className="w-3 h-3" /></button>
                           </div>
                         </div>
+                      ))}
+                    </div>
+
+                    {cart.requires_high_value_confirm && (
+                      <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>Above ₹{cart.high_value_threshold} — double confirm required.</span>
                       </div>
                     )}
 
-                    {m.provider && (
-                      <div className="text-[11px] font-mono text-neutral-400 pt-1">
-                        {m.model} · {m.latency_ms ? `${(m.latency_ms / 1000).toFixed(1)}s` : ''}
-                        {m.estimated_cost_usd ? ` · $${m.estimated_cost_usd.toFixed(4)}` : ''}
-                      </div>
-                    )}
+                    <div className="border-t border-neutral-100 pt-2.5 text-xs space-y-1">
+                      <div className="flex justify-between text-neutral-500"><span>Subtotal · Delivery · Tax</span><span>₹{cart.subtotal} + {cart.delivery_fee === 0 ? 'Free' : `₹${cart.delivery_fee}`} + ₹{cart.tax}</span></div>
+                      <div className="flex justify-between font-bold text-sm text-[#111]"><span>Total</span><span>₹{cart.total}</span></div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button onClick={openPreview} className="flex-1 rounded-full bg-[#111] hover:bg-orange-600 py-2.5 text-xs font-bold text-white transition">
+                        Preview &amp; Place Order
+                      </button>
+                      <button onClick={() => api.clearCart().then(setCart)} aria-label="Clear cart" className="rounded-full bg-[#F6F6F4] hover:bg-rose-50 hover:text-rose-700 px-3">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
-            ))}
-            <div ref={chatEndRef} />
-          </div>
 
-          <div className="sticky bottom-0 bg-gradient-to-t from-white via-white to-white/0 pt-4 pb-6 px-5">
-            <form
-              onSubmit={(e) => { e.preventDefault(); sendMessage(); }}
-              className="max-w-2xl mx-auto rounded-full bg-[#F2F2F0] px-4 py-2 flex items-center gap-2 focus-within:bg-white focus-within:ring-2 focus-within:ring-ink/15 focus-within:shadow-lg transition"
-            >
-              <button type="button" onClick={toggleVoice} className={`p-2 rounded-full ${listening ? 'bg-rose-600 text-white animate-pulse' : 'text-neutral-500 hover:text-[#111]'}`}>
-                {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              </button>
-              <button type="button" onClick={() => setTtsOn((v) => !v)} className={`p-2 rounded-full ${ttsOn ? 'text-orange-600' : 'text-neutral-500 hover:text-[#111]'}`}>
-                {ttsOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder='Reply "yes", "make it two", or ask for something else…'
-                className="flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-400"
-              />
-              <button
-                type="submit"
-                disabled={!input.trim() || sending}
-                className="w-9 h-9 rounded-full bg-[#111] text-white flex items-center justify-center hover:bg-orange-600 disabled:opacity-35 transition shrink-0"
-              >
-                <ArrowUp className="w-4 h-4" />
-              </button>
-            </form>
+              {/* Visible MCP Tool Calls Panel */}
+              <div className="bg-white rounded-3xl border border-neutral-200/80 shadow-sm p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 font-bold text-sm text-[#111]">
+                    <Activity className="w-4 h-4 text-emerald-600" /> Visible MCP Tool Calls
+                  </div>
+                  <span className="font-mono text-[10px] bg-neutral-100 px-2 py-0.5 rounded-full text-neutral-600">{liveTrace.length} calls</span>
+                </div>
+
+                {liveTrace.length === 0 ? (
+                  <p className="text-xs text-neutral-500">Tool calls and guardrail blocks appear live here.</p>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto soft-scroll">
+                    {liveTrace.map((t, i) => (
+                      <div key={i} className="rounded-xl bg-[#F8F8F6] border border-neutral-200/70 p-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono font-bold text-[#111]">{t.tool}()</span>
+                          <span className={`font-mono text-[10px] px-2 py-0.5 rounded-full ${t.ok === false ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                            {t.ok === false ? t.error_code || 'BLOCKED' : `${t.latency_ms ?? 0}ms OK`}
+                          </span>
+                        </div>
+                        {t.summary && <div className="text-[11px] text-neutral-500">{t.summary}</div>}
+                        <pre className="text-[10px] font-mono text-neutral-500 overflow-x-auto">{JSON.stringify(t.args)}</pre>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </aside>
           </div>
         </main>
       )}
 
-      {/* ===== SLIDE-OVER BAG DRAWER ===== */}
+      {/* Slide-Over Bag Drawer (from Explore / Smart Pick / Orders) */}
       {bagOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]">
           <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
@@ -703,7 +799,6 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-
             <div className="flex-1 overflow-y-auto soft-scroll p-6">
               {!cart || cart.items.length === 0 ? (
                 <div className="py-24 text-center space-y-3 text-sm text-neutral-500">
@@ -724,7 +819,6 @@ export default function App() {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-
                   <div className="divide-y divide-neutral-100">
                     {cart.items.map((item) => (
                       <div key={item.dish_id} className="py-3.5 flex items-center gap-3.5">
@@ -741,14 +835,6 @@ export default function App() {
                       </div>
                     ))}
                   </div>
-
-                  {cart.requires_high_value_confirm && (
-                    <div className="flex items-start gap-2 rounded-2xl bg-amber-50 p-3.5 text-xs text-amber-900">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>Above ₹{cart.high_value_threshold}. Explicit confirmation is required in code before placing.</span>
-                    </div>
-                  )}
-
                   <div className="space-y-2 text-sm border-t border-neutral-100 pt-4">
                     <div className="flex justify-between text-neutral-500"><span>Item total</span><span>₹{cart.subtotal}</span></div>
                     <div className="flex justify-between text-neutral-500"><span>Delivery</span><span>{cart.delivery_fee === 0 ? 'Free' : `₹${cart.delivery_fee}`}</span></div>
@@ -757,11 +843,7 @@ export default function App() {
                       <span>To pay</span><span>₹{cart.total}</span>
                     </div>
                   </div>
-
-                  <button
-                    onClick={openPreview}
-                    className="w-full rounded-full bg-[#111] hover:bg-orange-600 py-3.5 text-sm font-bold text-white transition"
-                  >
+                  <button onClick={openPreview} className="w-full rounded-full bg-[#111] hover:bg-orange-600 py-3.5 text-sm font-bold text-white transition">
                     Preview &amp; Place Order
                   </button>
                 </div>
@@ -803,14 +885,8 @@ export default function App() {
               </label>
             )}
             <div className="flex gap-2.5">
-              <button onClick={() => setPreviewModal(null)} className="flex-1 rounded-full bg-[#F6F6F4] py-3 text-xs font-bold text-[#111] hover:bg-neutral-200">
-                Cancel
-              </button>
-              <button
-                onClick={confirmOrder}
-                disabled={previewModal.requires_high_value_confirm && !highValueAck}
-                className="flex-1 rounded-full bg-[#111] py-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-40 transition"
-              >
+              <button onClick={() => setPreviewModal(null)} className="flex-1 rounded-full bg-[#F6F6F4] py-3 text-xs font-bold text-[#111] hover:bg-neutral-200">Cancel</button>
+              <button onClick={confirmOrder} disabled={previewModal.requires_high_value_confirm && !highValueAck} className="flex-1 rounded-full bg-[#111] py-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-40 transition">
                 Place Order
               </button>
             </div>

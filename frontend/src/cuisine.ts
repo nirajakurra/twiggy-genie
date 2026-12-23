@@ -10,49 +10,49 @@ export const CUISINE_THEMES: Record<string, CuisineTheme> = {
     bg: 'from-amber-100 to-orange-100',
     accent: 'text-amber-800',
     label: 'Tiffin & Dosa',
-    image: '/images/dosa.jpg',
+    image: '/images/dishes/masala_dosa.jpg',
   },
   'North Indian': {
     bg: 'from-orange-100 to-rose-100',
     accent: 'text-orange-900',
     label: 'Curries & Tandoor',
-    image: '/images/paneer.jpg',
+    image: '/images/dishes/butter_chicken.jpg',
   },
   Biryani: {
     bg: 'from-amber-100 to-yellow-100',
     accent: 'text-amber-900',
     label: 'Slow-cooked Dum',
-    image: '/images/biryani.jpg',
+    image: '/images/dishes/hyderabadi_chicken_biryani.jpg',
   },
   Chinese: {
     bg: 'from-rose-100 to-orange-100',
     accent: 'text-rose-900',
     label: 'Wok & Noodles',
-    image: '/images/noodles.jpg',
+    image: '/images/dishes/veg_hakka_noodles.jpg',
   },
   'Street Food': {
     bg: 'from-yellow-100 to-amber-100',
     accent: 'text-amber-900',
     label: 'Chaat & Snacks',
-    image: '/images/chaat.jpg',
+    image: '/images/dishes/pani_puri.jpg',
   },
   Healthy: {
     bg: 'from-emerald-100 to-teal-100',
     accent: 'text-emerald-900',
     label: 'Bowls & Salads',
-    image: '/images/salad.jpg',
+    image: '/images/dishes/quinoa_salad.jpg',
   },
   Seafood: {
     bg: 'from-sky-100 to-cyan-100',
     accent: 'text-sky-900',
     label: 'Coastal Catch',
-    image: '/images/seafood.jpg',
+    image: '/images/dishes/prawn_curry.jpg',
   },
   Desserts: {
     bg: 'from-pink-100 to-rose-100',
     accent: 'text-pink-900',
     label: 'Mithai & Cakes',
-    image: '/images/dessert.jpg',
+    image: '/images/dishes/gulab_jamun.jpg',
   },
 };
 
@@ -62,27 +62,32 @@ export function getCuisineTheme(cuisine: string): CuisineTheme {
       bg: 'from-stone-100 to-stone-200',
       accent: 'text-stone-700',
       label: cuisine,
-      image: '/images/biryani.jpg',
+      image: '/images/dishes/veg_thali.jpg',
     }
   );
 }
 
-/** Matches a real local food photo to a specific dish name, falling back to cuisine photo. */
+const KNOWN_DISH_SLUGS = new Set([
+  'aloo_paratha', 'bhel_puri', 'butter_chicken', 'chettinad_chicken',
+  'chicken_kathi_roll', 'chilli_paneer', 'chocolate_brownie', 'chole_bhature',
+  'crab_masala', 'dabeli', 'dal_makhani', 'egg_biryani', 'egg_fried_rice',
+  'fish_fry', 'fruit_custard', 'grilled_chicken_bowl', 'gulab_jamun',
+  'hyderabadi_chicken_biryani', 'idli_sambar', 'jeera_rice', 'kadai_paneer',
+  'kung_pao_chicken', 'lemon_rice', 'masala_dosa', 'medu_vada', 'millet_khichdi',
+  'mutton_biryani', 'mysore_masala_dosa', 'paneer_biryani', 'paneer_butter_masala',
+  'paneer_tikka_salad', 'pani_puri', 'pav_bhaji', 'peanut_chikki', 'prawn_curry',
+  'quinoa_salad', 'rasmalai', 'rava_upma', 'rogan_josh', 'schezwan_fried_rice',
+  'sprouts_chaat', 'vada_pav', 'veg_dum_biryani', 'veg_hakka_noodles',
+  'veg_manchurian', 'veg_thali',
+]);
+
+/** Returns the exact dish photo matching the recipe name (stripping variant suffixes). */
 export function getDishImage(dishName: string, cuisine = ''): string {
-  const n = (dishName || '').toLowerCase();
-  if (n.includes('dosa')) return '/images/dosa.jpg';
-  if (n.includes('idli') || n.includes('vada') || n.includes('upma')) return '/images/idli.jpg';
-  if (n.includes('biryani')) return '/images/biryani.jpg';
-  if (n.includes('rasmalai')) return '/images/rasmalai.jpg';
-  if (n.includes('brownie')) return '/images/brownie.jpg';
-  if (n.includes('gulab') || n.includes('custard') || n.includes('chikki')) return '/images/dessert.jpg';
-  if (n.includes('chole') || n.includes('paratha') || n.includes('pav bhaji')) return '/images/chole.jpg';
-  if (n.includes('paneer') || n.includes('dal') || n.includes('thali')) return '/images/paneer.jpg';
-  if (n.includes('noodle') || n.includes('fried rice') || n.includes('manchurian')) return '/images/noodles.jpg';
-  if (n.includes('puri') || n.includes('chaat') || n.includes('dabeli') || n.includes('vada pav')) return '/images/chaat.jpg';
-  if (n.includes('salad') || n.includes('sprouts') || n.includes('khichdi') || n.includes('quinoa')) return '/images/salad.jpg';
-  if (n.includes('prawn') || n.includes('crab') || n.includes('fish')) return '/images/seafood.jpg';
-  if (n.includes('chicken') || n.includes('mutton') || n.includes('rogan') || n.includes('egg')) return '/images/curry.jpg';
+  const base = (dishName || '').split(' (')[0].trim().toLowerCase();
+  const slug = base.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  if (KNOWN_DISH_SLUGS.has(slug)) {
+    return `/images/dishes/${slug}.jpg`;
+  }
   return getCuisineTheme(cuisine).image;
 }
 
@@ -91,7 +96,6 @@ export function priceBandLabel(band: number): string {
 }
 
 export function formatTimeAgo(iso: string): string {
-  // Ensure naive ISO timestamps from SQLite are always parsed as UTC
   const hasTz = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso);
   const ts = new Date(hasTz ? iso : `${iso}Z`).getTime();
   const diff = Math.max(0, (Date.now() - ts) / 1000);
