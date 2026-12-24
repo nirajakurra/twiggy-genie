@@ -13,6 +13,7 @@ import {
   Mic,
   MicOff,
   Minus,
+  Palette,
   Plus,
   ShoppingBag,
   Sparkles,
@@ -45,6 +46,14 @@ import type {
 } from './types';
 
 type Tab = 'genie' | 'explore' | 'smart' | 'orders' | 'safety';
+type ThemeId = 'white' | 'dark' | 'mint' | 'warm';
+
+const THEMES: { id: ThemeId; label: string; swatch: string; desc: string }[] = [
+  { id: 'white', label: 'White', swatch: '#FFFFFF', desc: 'Crisp white + Swiggy orange' },
+  { id: 'dark', label: 'Dark', swatch: '#151821', desc: 'Midnight slate clay' },
+  { id: 'mint', label: 'Mint', swatch: '#1BA672', desc: 'Fresh green clay' },
+  { id: 'warm', label: 'Warm', swatch: '#FFE4CB', desc: 'Creamy peach clay' },
+];
 
 const MCP_TOOLS = [
   'search_restaurants',
@@ -123,6 +132,11 @@ export default function App() {
 
   const [bagOpen, setBagOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>(() => {
+    const saved = localStorage.getItem('twiggy_theme') as ThemeId | null;
+    return saved && THEMES.some((t) => t.id === saved) ? saved : 'white';
+  });
   const [showProfile, setShowProfile] = useState(false);
   const [previewModal, setPreviewModal] = useState<OrderPreview | null>(null);
   const [highValueAck, setHighValueAck] = useState(false);
@@ -157,12 +171,18 @@ export default function App() {
   }, [notice]);
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('twiggy_theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setBagOpen(false);
         setPreviewModal(null);
         setShowProfile(false);
         setMenuOpen(false);
+        setThemeOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -473,7 +493,48 @@ export default function App() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Instant Theme Switcher */}
+            <div className="relative">
+              <button
+                onClick={() => { setThemeOpen((v) => !v); setMenuOpen(false); }}
+                aria-label="Change theme"
+                title="Change theme"
+                className="clay-chip w-10 h-10 flex items-center justify-center text-ink hover:text-swiggy-600"
+              >
+                <Palette className="w-4 h-4" />
+              </button>
+              {themeOpen && (
+                <div className="absolute right-0 mt-3 w-56 clay-card p-2.5 text-xs z-50 space-y-1">
+                  <div className="px-2.5 py-1.5 font-extrabold text-[11px] uppercase tracking-wider text-muted">
+                    Theme
+                  </div>
+                  {THEMES.map((t) => {
+                    const active = theme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => { setTheme(t.id); setThemeOpen(false); }}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-2xl text-left transition ${
+                          active ? 'bg-swiggy-50 text-swiggy-700 font-extrabold' : 'hover:bg-black/5 text-ink font-semibold'
+                        }`}
+                      >
+                        <span
+                          className="w-5 h-5 rounded-full shrink-0 border border-black/15 shadow-sm"
+                          style={{ background: t.swatch }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="leading-tight">{t.label}</div>
+                          <div className="text-[10px] text-muted font-normal truncate">{t.desc}</div>
+                        </div>
+                        {active && <Check className="w-3.5 h-3.5 text-swiggy-500 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <button
               onClick={() => setBagOpen(true)}
               className="clay-btn-dark px-4 py-2 text-xs font-bold flex items-center gap-2"
