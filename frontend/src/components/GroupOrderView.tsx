@@ -151,33 +151,38 @@ export function GroupOrderView({ code, user, onBack, onCheckedOut, onRequireAuth
         </div>
       </div>
 
-      {/* Warm Swiggy Orange Clay Hero Banner */}
-      <section className="clay-card-hero text-white p-7 sm:p-9 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="inline-flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-white/90">
-            <Users className="w-3.5 h-3.5" /> Group Order · <span className="font-mono">{group.code}</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-              group.status === 'OPEN' ? 'bg-mint-500 text-white' : 'bg-white/25 text-white'
-            }`}>
-              {group.status}
-            </span>
+      {/* Warm Swiggy-White Clay Hero Banner (matches Genie!) */}
+      <section className="clay-card p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex items-start gap-4">
+          <div className="w-11 h-11 rounded-2xl clay-btn-orange flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight">{group.title}</h1>
-          <p className="text-sm text-white/90 font-medium">
-            {group.restaurant_name} · {group.restaurant_cuisine} · {group.restaurant_city}
-          </p>
-          <p className="text-xs font-mono text-white/75 break-all">{shareUrl}</p>
+          <div className="space-y-1.5">
+            <div className="inline-flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-swiggy-600">
+              Group Order · <span className="font-mono text-ink">{group.code}</span>
+              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                group.status === 'OPEN' ? 'bg-mint-500 text-white' : 'bg-black/10 text-ink'
+              }`}>
+                {group.status}
+              </span>
+            </div>
+            <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight text-ink">{group.title}</h1>
+            <p className="text-sm text-muted font-medium">
+              {group.restaurant_name} · {group.restaurant_cuisine} · {group.restaurant_city}
+            </p>
+            <p className="text-xs font-mono text-muted break-all">{shareUrl}</p>
+          </div>
         </div>
 
-        <div className="bg-white/20 backdrop-blur border border-white/35 rounded-3xl p-4 min-w-[240px] space-y-2">
-          <label className="block text-[11px] uppercase tracking-wider text-white font-extrabold">
+        <div className="clay-inset rounded-3xl p-4 min-w-[250px] space-y-2">
+          <label className="block text-[11px] uppercase tracking-wider text-muted font-extrabold">
             Your name (shown on items)
           </label>
           <input
             value={friendName}
             onChange={(e) => setFriendName(e.target.value)}
             placeholder="e.g. Aarav, Priya"
-            className="w-full rounded-2xl bg-white text-ink px-4 py-2.5 text-sm font-bold outline-none shadow-inner"
+            className="w-full rounded-2xl bg-white text-ink px-4 py-2.5 text-sm font-bold outline-none border border-line shadow-sm"
           />
         </div>
       </section>

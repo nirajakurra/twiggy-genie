@@ -498,10 +498,10 @@ export default function App() {
                 <button
                   key={id}
                   onClick={() => navigate(id)}
-                  className={`px-3.5 sm:px-4 py-2 rounded-full transition whitespace-nowrap ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-full whitespace-nowrap ${
                     active
                       ? 'clay-btn-orange'
-                      : 'text-muted hover:text-ink hover:bg-swiggy-50/80'
+                      : 'text-muted hover:text-ink hover:bg-swiggy-50/80 transition-colors duration-100'
                   } ${id === 'safety' || id === 'orders' ? 'hidden md:inline-flex' : 'inline-flex'}`}
                 >
                   {label}

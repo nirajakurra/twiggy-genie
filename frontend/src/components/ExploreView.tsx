@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, Flame, Plus, Search, ShieldAlert, Star, Users, X } from 'lucide-react';
+import { Clock, Flame, Plus, Search, ShieldAlert, Star, Users, UtensilsCrossed, X } from 'lucide-react';
 import { api } from '../api';
 import { getCuisineTheme, getDishImage, priceBandLabel } from '../cuisine';
 import type { CartState, CatalogMeta, MenuResponse, RestaurantCard, UserProfile } from '../types';
@@ -118,17 +118,22 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
     <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-4 pb-12 space-y-6">
       {/* Warm Swiggy Clay Header Card */}
       <section className="clay-card p-6 sm:p-8 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-          <div>
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-swiggy-600 mb-1">
-              Swiggy-inspired Live Catalogue
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-start gap-4">
+            <div className="w-11 h-11 rounded-2xl clay-btn-orange flex items-center justify-center shrink-0">
+              <UtensilsCrossed className="w-5 h-5" />
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight text-ink">
-              {city === 'All Cities' ? 'All Kitchens' : `Kitchens in ${city}`}
-            </h1>
-            <p className="text-sm text-muted mt-1">
-              Showing <strong className="text-ink">{restaurants.length}</strong> of {meta?.stats.restaurants ?? '—'} restaurants · {meta?.stats.dishes.toLocaleString('en-IN') ?? '—'} dishes · Live ETA by distance
-            </p>
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-swiggy-600 mb-0.5">
+                Live Restaurant Catalogue
+              </div>
+              <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-[-0.02em] text-ink">
+                {city === 'All Cities' ? 'All Kitchens' : `Kitchens in ${city}`}
+              </h1>
+              <p className="text-sm text-muted mt-0.5">
+                Showing <strong className="text-ink">{restaurants.length}</strong> of {meta?.stats.restaurants ?? '—'} restaurants · {meta?.stats.dishes.toLocaleString('en-IN') ?? '—'} dishes · Live ETA by distance
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 sm:w-64">
