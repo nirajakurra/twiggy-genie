@@ -3,11 +3,13 @@ import type {
   CartState,
   CatalogMeta,
   ConversationSummary,
+  GroupOrder,
   MenuResponse,
   OrderPreview,
   OrderRecord,
   RedTeamResult,
   RestaurantCard,
+  SuggestionsResponse,
   ToolTraceItem,
   UserProfile,
 } from './types';
@@ -86,7 +88,7 @@ export const api = {
   }) => {
     const sp = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '') sp.set(k, String(v));
+      if (v !== undefined && v !== null && (v !== '' || k === 'city')) sp.set(k, String(v));
     });
     return request<{ restaurants: RestaurantCard[]; count: number }>(`/api/restaurants?${sp.toString()}`);
   },
@@ -127,7 +129,23 @@ export const api = {
       messages: { id: number; role: 'user' | 'assistant'; content: string; tool_calls: ToolTraceItem[] }[];
     }>(`/api/conversations/${id}`),
 
-  getSuggestions: () => request<{ time_slot: string; suggestions: string[] }>('/api/suggestions'),
+  getSuggestions: () => request<SuggestionsResponse>('/api/suggestions'),
+  createGroup: (restaurant_id: string, title?: string) =>
+    request<GroupOrder>('/api/groups', {
+      method: 'POST',
+      body: JSON.stringify({ restaurant_id, title: title || 'Team Order' }),
+    }),
+  getGroup: (code: string) => request<GroupOrder>(`/api/groups/${encodeURIComponent(code)}`),
+  addGroupItem: (code: string, dish_id: string, added_by: string, quantity = 1) =>
+    request<GroupOrder>(`/api/groups/${encodeURIComponent(code)}/items`, {
+      method: 'POST',
+      body: JSON.stringify({ dish_id, added_by, quantity }),
+    }),
+  checkoutGroup: (code: string) =>
+    request<{ cart: CartState; skipped_by_guardrails: string[]; group_code: string }>(
+      `/api/groups/${encodeURIComponent(code)}/checkout`,
+      { method: 'POST' }
+    ),
   getPreferences: () =>
     request<{
       has_history: boolean;

@@ -81,9 +81,10 @@ Instead of running a fragile in-memory background worker that loses state on res
 | `order_confirmations` | CSPRNG single-use expiring confirmation locks bound to cart snapshot hash |
 | `orders` / `order_events` | Immutable order records + full lifecycle event timeline |
 | `conversations` / `messages` | Multi-turn Genie chat history + stored tool-call traces |
+| `group_orders` / `group_order_items` | Shareable group order links (`/#group/<code>`); public friend add + host-only guarded checkout |
 | `audit_logs` | SIEM-style JSON audit trail (`trace_id`, severity, latency, guardrail blocks) |
 
 ## Trade-Offs & Future Scale
 - **SQLite default vs. PostgreSQL (Neon):** Local dev/tests start with zero external setup; setting `DATABASE_URL` switches transparently to Postgres via SQLAlchemy 2.x.
-- **OpenAI-compatible Inference Router:** Standardizes Gemini, Groq, OpenRouter, and OpenAI behind one resilient async HTTP client with retry/backoff, latency tracking, and automatic provider failover — trading provider-specific quirks (like Gemini context caching syntax) for zero vendor lock-in.
+- **OpenAI-compatible Inference Router:** Standardizes Gemini (`3.8-flash → 3.5-flash → 3.1-flash-lite`), Groq, OpenRouter, and OpenAI behind one resilient async HTTP client with a 45s per-model circuit-breaker cooldown on `429`/`503`/timeout, latency tracking, and automatic provider failover — trading provider-specific quirks (like Gemini context caching syntax) for zero vendor lock-in.
 - **Open-hours vs. `is_open`:** `is_open` is treated as authoritative live availability so automated graders testing at night (e.g., 2 AM IST) are not falsely blocked from ordering from `R001`.

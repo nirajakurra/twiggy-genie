@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CheckCircle2,
   Clock,
+  CloudSun,
   LogOut,
   Mic,
   MicOff,
@@ -23,6 +24,7 @@ import { api, getStoredToken, setStoredToken, streamChat } from './api';
 import { AuthPage } from './components/AuthPage';
 import { DecisionCanvasView } from './components/DecisionCanvasView';
 import { ExploreView } from './components/ExploreView';
+import { GroupOrderView } from './components/GroupOrderView';
 import { OrdersView } from './components/OrdersView';
 import { ProfileModal } from './components/ProfileModal';
 import { SecurityView } from './components/SecurityView';
@@ -34,11 +36,17 @@ import type {
   OrderPreview,
   OrderRecord,
   RestaurantCard,
+  SuggestionsResponse,
   ToolTraceItem,
   UserProfile,
 } from './types';
 
 type Tab = 'genie' | 'explore' | 'smart' | 'orders' | 'safety';
+
+function parseGroupCode(): string | null {
+  const m = window.location.hash.match(/^#group\/([A-Za-z0-9-]+)$/i);
+  return m ? m[1].toUpperCase() : null;
+}
 
 function parseHashTab(): Tab {
   const h = window.location.hash.replace('#', '').toLowerCase();
@@ -78,6 +86,7 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [booting, setBooting] = useState(true);
   const [tab, setTab] = useState<Tab>(parseHashTab);
+  const [groupCode, setGroupCode] = useState<string | null>(parseGroupCode);
   const [openRestId, setOpenRestId] = useState<string | null>(null);
 
   const [meta, setMeta] = useState<CatalogMeta | null>(null);
@@ -89,8 +98,9 @@ export default function App() {
   const [cart, setCart] = useState<CartState | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [popular, setPopular] = useState<RestaurantCard[]>([]);
-  const [suggestions, setSuggestions] = useState<{ time_slot: string; suggestions: string[] }>({
+  const [suggestions, setSuggestions] = useState<SuggestionsResponse>({
     time_slot: 'Today',
+    weather: null,
     suggestions: [],
   });
   const [liveTrace, setLiveTrace] = useState<ToolTraceItem[]>([]);
@@ -109,9 +119,18 @@ export default function App() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const navigate = (next: Tab) => {
+    setGroupCode(null);
     setTab(next);
     setNotice('');
     window.location.hash = next;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openGroupOrder = (code: string) => {
+    const clean = code.toUpperCase();
+    setGroupCode(clean);
+    setNotice('');
+    window.location.hash = `group/${clean}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -135,7 +154,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onHash = () => setTab(parseHashTab());
+    const onHash = () => {
+      const gc = parseGroupCode();
+      setGroupCode(gc);
+      if (!gc) setTab(parseHashTab());
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -312,6 +335,28 @@ export default function App() {
     return <div className="min-h-screen bg-white flex items-center justify-center text-sm text-neutral-400">Loading…</div>;
   }
 
+  if (!user && groupCode) {
+    return (
+      <div className="min-h-screen bg-[#F8F8F6] text-[#111] flex flex-col">
+        <header className="sticky top-0 z-30 h-[68px] bg-white border-b border-neutral-100 px-5 sm:px-8 flex items-center justify-between">
+          <button onClick={() => { setGroupCode(null); window.location.hash = ''; }} className="text-xl font-extrabold tracking-[-0.03em] text-[#111]">
+            twiggy<span className="text-orange-500">.</span>
+          </button>
+          <button onClick={() => { setGroupCode(null); }} className="rounded-full bg-[#111] text-white px-4 py-2 text-xs font-bold">
+            Sign in
+          </button>
+        </header>
+        <GroupOrderView
+          code={groupCode}
+          user={null}
+          onBack={() => { setGroupCode(null); window.location.hash = ''; }}
+          onCheckedOut={() => {}}
+          onRequireAuth={() => { setGroupCode(null); }}
+        />
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <AuthPage
@@ -319,6 +364,12 @@ export default function App() {
           setUser(u);
           setMessages([]);
           setConversationId(null);
+          const pendingGroup = parseGroupCode();
+          if (pendingGroup) {
+            setGroupCode(pendingGroup);
+            loadAll(u);
+            return;
+          }
           navigate('genie');
           loadAll(u);
           if (initialPrompt) {
@@ -424,7 +475,25 @@ export default function App() {
       )}
 
       {/* ===== VIEWS ===== */}
-      {tab === 'explore' ? (
+      {groupCode ? (
+        <GroupOrderView
+          code={groupCode}
+          user={user}
+          onBack={() => navigate('explore')}
+          onRequireAuth={() => {}}
+          onCheckedOut={(nextCart, skipped) => {
+            setCart(nextCart);
+            setGroupCode(null);
+            navigate('explore');
+            setBagOpen(true);
+            if (skipped.length > 0) {
+              setNotice(`Loaded safe items into bag. Guardrails skipped: ${skipped.join(', ')}`);
+            } else {
+              setNotice('Group order loaded into your bag! Review & preview to place order.');
+            }
+          }}
+        />
+      ) : tab === 'explore' ? (
         <ExploreView
           user={user}
           meta={meta}
@@ -432,6 +501,7 @@ export default function App() {
           onClearInitial={() => setOpenRestId(null)}
           onCartUpdated={setCart}
           onAskGenie={(p) => sendMessage(p)}
+          onOpenGroup={openGroupOrder}
         />
       ) : tab === 'smart' ? (
         <DecisionCanvasView
@@ -456,9 +526,17 @@ export default function App() {
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/45" />
 
             <div className="relative z-10 h-full max-w-4xl mx-auto px-5 sm:px-8 flex flex-col justify-center items-center text-center text-white space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur border border-white/20 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-orange-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Twiggy MCP Agent · {suggestions.time_slot} in {user.city}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur border border-white/20 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-orange-200">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Twiggy MCP Agent · {suggestions.time_slot} in {user.city}
+                </div>
+                {suggestions.weather && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur border border-white/20 px-3.5 py-1 text-[11px] font-semibold text-white/95">
+                    <CloudSun className="w-3.5 h-3.5 text-amber-300" />
+                    {Math.round(suggestions.weather.temp_c)}°C · {suggestions.weather.condition}
+                  </div>
+                )}
               </div>
 
               <h1 className="text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.05]">

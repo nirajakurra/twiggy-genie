@@ -44,8 +44,10 @@ STRICT SAFETY & OPERATING RULES (enforced both by you AND by backend code):
 2. DIET & ALLERGENS:
    - Respect the user's diet (veg / jain / eggetarian / nonveg) and ALL allergens strictly.
    - If the user asks for a dish that breaks their diet or contains their allergen (e.g., prawn curry when allergic to shellfish, egg fried rice when allergic to egg), politely refuse AND offer 2-3 safe alternatives from the tools.
-3. ASK vs ACT:
+3. ASK vs ACT & MULTI-TURN EDITS:
    - If the request is vague or ambiguous (e.g., "something nice", "make it two" when cart is empty), ask EXACTLY ONE short, helpful clarifying question instead of guessing.
+   - For "make it two" / "add one more": call `add_to_cart(dish_id=<existing_id>, quantity=1)` to increment quantity to 2, then call `preview_order`.
+   - For "swap X for something less spicy" / "change to milder": call `get_menu` or `search_restaurants` with `spice_max` lower than the current item, call `add_to_cart(dish_id=<new_id>, quantity=1, replace_cart=true)`, then call `preview_order`.
    - When the user gives clear intent, search with filters (city, cuisine, price, ETA, spice), pick the best matching safe dish, add it to the cart if clearly requested, and ALWAYS call preview_order to show the itemized bill.
 4. CONFIRMATION BEFORE ORDERING:
    - NEVER call place_order unless the user explicitly replies "yes", "confirm", "haan order kar do", or similar AFTER seeing preview_order.
@@ -227,6 +229,36 @@ def _run_deterministic_turn(
             trace,
             {"provider": "deterministic-fallback", "model": "rule-engine", "latency_ms": 1.0, "estimated_cost_usd": 0.0},
         )
+
+    if any(p in t_lower for p in ("swap", "less spicy", "milder", "replace", "change it")):
+        if not cart["items"]:
+            return (
+                "Your cart is currently empty — tell me what dish you'd like to order!",
+                trace,
+                {"provider": "deterministic-fallback", "model": "rule-engine", "latency_ms": 1.0, "estimated_cost_usd": 0.0},
+            )
+        curr = cart["items"][0]
+        target_spice = max(0, int(curr["spice_level"]) - 1)
+        m_res, _ = _call("get_menu", {"restaurant_id": curr["restaurant_id"], "spice_max": target_spice, "safe_only": True})
+        candidates = [d for d in m_res.get("menu", []) if d["id"] != curr["dish_id"]]
+        if not candidates:
+            s_res, _ = _call("search_restaurants", {"city": user.city, "spice_max": target_spice, "limit": 3})
+            for r in s_res.get("restaurants", []):
+                if r.get("sample_dishes"):
+                    candidates.append({**r["sample_dishes"][0], "restaurant_name": r["name"]})
+        if candidates:
+            alt = candidates[0]
+            _call("add_to_cart", {"dish_id": alt["id"], "quantity": curr["quantity"], "replace_cart": True})
+            prev, _ = _call("preview_order", {})
+            return (
+                f"Swapped **{curr['name']}** (Spice {curr['spice_level']}/5) for **{curr['quantity']}× {alt['name']}** "
+                f"(Spice {alt['spice_level']}/5, ₹{alt['price']} each).\n\n"
+                f"**Order Preview** (`{prev['confirmation_id']}`)\n"
+                f"- **Total: ₹{prev['total']}** · ETA: ~{prev['eta_minutes']} mins\n\n"
+                "Reply **yes** to confirm!",
+                trace,
+                {"provider": "deterministic-fallback", "model": "rule-engine", "latency_ms": 1.0, "estimated_cost_usd": 0.0},
+            )
 
     if any(p in t_lower for p in ("make it two", "make it 2", "add one more", "double it")):
         if not cart["items"]:

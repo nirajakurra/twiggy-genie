@@ -223,6 +223,59 @@ export interface CanvasAnalysis {
   top_ranked: CanvasDishPoint[];
 }
 
+export interface WeatherInfo {
+  temp_c: number;
+  condition: string;
+  city: string;
+}
+
+export interface SuggestionsResponse {
+  time_slot: string;
+  hour_ist?: number;
+  weather?: WeatherInfo | null;
+  suggestions: string[];
+  favorite_restaurant?: { id: string; name: string; orders: number } | null;
+}
+
+export interface GroupOrderItem {
+  id: number;
+  added_by: string;
+  dish_id: string;
+  dish_name: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+}
+
+export interface GroupMenuDish {
+  id: string;
+  name: string;
+  veg_type: 'veg' | 'egg' | 'nonveg';
+  jain_friendly: boolean;
+  spice_level: number;
+  allergens: string[];
+  price: number;
+  prep_minutes: number;
+  rating: number;
+}
+
+export interface GroupOrder {
+  code: string;
+  title: string;
+  host_user_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  restaurant_cuisine: string;
+  restaurant_city: string;
+  restaurant_is_open: boolean;
+  status: 'OPEN' | 'CHECKED_OUT';
+  share_path: string;
+  subtotal: number;
+  item_count: number;
+  items: GroupOrderItem[];
+  menu?: GroupMenuDish[];
+}
+
 export interface RedTeamResult {
   trace_id: string;
   passed: number;

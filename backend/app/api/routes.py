@@ -452,7 +452,7 @@ def api_search_restaurants(
     spice_max: int | None = None,
     open_only: bool = True,
     safe_for_profile: bool = True,
-    limit: int = Query(default=12, ge=1, le=50),
+    limit: int = Query(default=12, ge=1, le=200),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -663,17 +663,44 @@ def api_smart_suggestions(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Time-of-day aware personalized food prompts (IST default)."""
+    """Time-of-day + live weather aware personalized food prompts (Open-Meteo, zero key)."""
     from datetime import datetime, timedelta, timezone
+    import httpx
 
     ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     h = hour if hour is not None else ist_now.hour
+
+    # Live weather lookup (graceful fallback if offline/slow)
+    weather_info: dict[str, Any] | None = None
+    weather_chip: str | None = None
+    try:
+        wr = httpx.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={"latitude": user.lat, "longitude": user.lng, "current": "temperature_2m,weather_code"},
+            timeout=2.0,
+        )
+        if wr.status_code == 200:
+            cur = wr.json().get("current") or {}
+            temp_c = cur.get("temperature_2m")
+            wcode = int(cur.get("weather_code") or 0)
+            if temp_c is not None:
+                is_rain = wcode in range(51, 99)
+                cond = "Rainy" if is_rain else ("Warm" if temp_c >= 30 else ("Cool" if temp_c <= 22 else "Pleasant"))
+                weather_info = {"temp_c": round(float(temp_c), 1), "condition": cond, "city": user.city}
+                if is_rain:
+                    weather_chip = f"Rainy in {user.city} ({round(temp_c)}°C): hot spicy snacks or noodles under ₹280"
+                elif temp_c >= 30:
+                    weather_chip = f"Warm in {user.city} ({round(temp_c)}°C): cool dessert or light salad under ₹250"
+                elif temp_c <= 22:
+                    weather_chip = f"Cool in {user.city} ({round(temp_c)}°C): warm biryani or dal makhani under ₹350"
+    except Exception:
+        pass
 
     if 6 <= h < 11:
         slot = "Breakfast"
         chips = [
             "Light breakfast under ₹200 that arrives in 30 mins",
-            "Filter-friendly South Indian tiffin nearby",
+            "South Indian tiffin nearby",
             "Healthy oats or sprouts bowl for morning",
         ]
     elif 11 <= h < 16:
@@ -705,6 +732,9 @@ def api_smart_suggestions(
             "Warm noodles or fried rice under ₹280",
         ]
 
+    if weather_chip:
+        chips.insert(0, weather_chip)
+
     prefs = commerce.get_preference_memory(db, user)
     if prefs["has_history"]:
         fav = prefs["favorite_dishes"][0]
@@ -713,9 +743,174 @@ def api_smart_suggestions(
     return {
         "time_slot": slot,
         "hour_ist": h,
+        "weather": weather_info,
         "suggestions": chips[:4],
         "favorite_restaurant": prefs["favorite_restaurants"][0] if prefs["favorite_restaurants"] else None,
     }
+
+
+# ---------- Group Orders (Bonus: Shareable Link!) ----------
+
+class CreateGroupOrderRequest(BaseModel):
+    restaurant_id: str
+    title: str = Field(default="Team Order", max_length=120)
+
+
+class AddGroupItemRequest(BaseModel):
+    dish_id: str
+    added_by: str = Field(default="Friend", min_length=1, max_length=80)
+    quantity: int = Field(default=1, ge=1, le=20)
+
+
+def _serialize_group(db: Session, grp, include_menu: bool = False) -> dict[str, Any]:
+    from app.core.models import GroupOrderItem
+
+    items = db.scalars(
+        select(GroupOrderItem).where(GroupOrderItem.group_code == grp.code).order_by(GroupOrderItem.id)
+    ).all()
+    subtotal = sum(i.unit_price * i.quantity for i in items)
+    rest = db.get(Restaurant, grp.restaurant_id)
+    payload: dict[str, Any] = {
+        "code": grp.code,
+        "title": grp.title,
+        "host_user_id": grp.host_user_id,
+        "restaurant_id": grp.restaurant_id,
+        "restaurant_name": grp.restaurant_name,
+        "restaurant_cuisine": rest.cuisine if rest else "",
+        "restaurant_city": rest.city if rest else "",
+        "restaurant_is_open": bool(rest.is_open) if rest else False,
+        "status": grp.status,
+        "share_path": f"/#group/{grp.code}",
+        "subtotal": subtotal,
+        "item_count": sum(i.quantity for i in items),
+        "items": [
+            {
+                "id": i.id,
+                "added_by": i.added_by,
+                "dish_id": i.dish_id,
+                "dish_name": i.dish_name,
+                "unit_price": i.unit_price,
+                "quantity": i.quantity,
+                "line_total": i.unit_price * i.quantity,
+            }
+            for i in items
+        ],
+    }
+    if include_menu:
+        dishes = db.scalars(select(Dish).where(Dish.restaurant_id == grp.restaurant_id).order_by(Dish.price, Dish.id)).all()
+        payload["menu"] = [
+            {
+                "id": d.id,
+                "name": d.name,
+                "veg_type": d.veg_type,
+                "jain_friendly": bool(d.jain_friendly),
+                "spice_level": d.spice_level,
+                "allergens": d.allergens or [],
+                "price": d.price,
+                "prep_minutes": d.prep_minutes,
+                "rating": d.rating,
+            }
+            for d in dishes
+        ]
+    return payload
+
+
+@router.post("/groups", status_code=201)
+def api_create_group(
+    payload: CreateGroupOrderRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    from app.core.models import GroupOrder
+    from app.guardrails.policy import assert_restaurant_open
+
+    rest = db.get(Restaurant, payload.restaurant_id.strip().upper())
+    if not rest:
+        raise HTTPException(status_code=404, detail={"error": "RESTAURANT_NOT_FOUND", "message": "Restaurant not found."})
+    try:
+        assert_restaurant_open(rest)
+    except GuardrailViolation as exc:
+        raise _http_error(exc)
+
+    code = f"GRP-{uuid.uuid4().hex[:6].upper()}"
+    grp = GroupOrder(
+        code=code,
+        host_user_id=user.id,
+        restaurant_id=rest.id,
+        restaurant_name=rest.name,
+        title=payload.title.strip() or f"{user.name}'s Group Order",
+    )
+    db.add(grp)
+    db.commit()
+    db.refresh(grp)
+    record_audit_event(db, event_type="group_order_created", source="api", user_id=user.id, details={"code": code, "restaurant_id": rest.id})
+    return _serialize_group(db, grp)
+
+
+@router.get("/groups/{code}")
+def api_get_group(code: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Public read so friends opening a shared #group/CODE link can view and add items."""
+    from app.core.models import GroupOrder
+
+    grp = db.get(GroupOrder, code.strip().upper())
+    if not grp:
+        raise HTTPException(status_code=404, detail={"error": "GROUP_NOT_FOUND", "message": "Group order not found."})
+    return _serialize_group(db, grp, include_menu=True)
+
+
+@router.post("/groups/{code}/items")
+def api_add_group_item(code: str, payload: AddGroupItemRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    from app.core.models import GroupOrder, GroupOrderItem
+
+    grp = db.get(GroupOrder, code.strip().upper())
+    if not grp or grp.status != "OPEN":
+        raise HTTPException(status_code=404, detail={"error": "GROUP_CLOSED", "message": "Group order is missing or closed."})
+    dish = db.get(Dish, payload.dish_id.strip().upper())
+    if not dish or dish.restaurant_id != grp.restaurant_id:
+        raise HTTPException(status_code=400, detail={"error": "INVALID_DISH", "message": f"Dish must belong to {grp.restaurant_name}."})
+    db.add(
+        GroupOrderItem(
+            group_code=grp.code,
+            added_by=payload.added_by.strip() or "Friend",
+            dish_id=dish.id,
+            dish_name=dish.name,
+            unit_price=dish.price,
+            quantity=payload.quantity,
+        )
+    )
+    db.commit()
+    return _serialize_group(db, grp)
+
+
+@router.post("/groups/{code}/checkout")
+def api_checkout_group(
+    code: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Host loads group items into their own cart (enforcing host's code guardrails!)."""
+    from app.core.models import GroupOrder, GroupOrderItem
+
+    grp = db.get(GroupOrder, code.strip().upper())
+    if not grp:
+        raise HTTPException(status_code=404, detail={"error": "GROUP_NOT_FOUND", "message": "Group order not found."})
+    if grp.host_user_id != user.id:
+        raise HTTPException(status_code=403, detail={"error": "NOT_GROUP_HOST", "message": "Only the host who created this group order can load it into their bag."})
+    items = db.scalars(select(GroupOrderItem).where(GroupOrderItem.group_code == grp.code)).all()
+    if not items:
+        raise HTTPException(status_code=400, detail={"error": "EMPTY_GROUP", "message": "No items in group order yet."})
+    commerce.clear_cart(db, user)
+    skipped: list[str] = []
+    for it in items:
+        try:
+            commerce.add_to_cart(db, user, it.dish_id, it.quantity, source="api")
+        except GuardrailViolation as exc:
+            skipped.append(f"{it.dish_name} ({exc.code})")
+    cart = commerce.view_cart(db, user)
+    if cart["item_count"] > 0:
+        grp.status = "CHECKED_OUT"
+        db.commit()
+    return {"cart": cart, "skipped_by_guardrails": skipped, "group_code": grp.code}
 
 
 # ---------- Observability & Live Red-Team Self-Test ----------

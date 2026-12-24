@@ -230,7 +230,8 @@ def search_restaurants(
     source: str = "api",
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
-    target_city = (city or user.city or "").strip()
+    # If caller explicitly passed city='' (All Cities), do NOT default to user.city
+    target_city = (user.city if city is None else city).strip()
 
     stmt = select(Restaurant)
     if target_city:
@@ -296,7 +297,7 @@ def search_restaurants(
 
     # Rank by query match, then open status, then rating, then fastest ETA
     scored.sort(key=lambda x: (-x[0], not x[2]["is_open"], -x[1], x[2]["eta_minutes"]))
-    results = [item[2] for item in scored[: max(1, min(limit, 30))]]
+    results = [item[2] for item in scored[: max(1, min(limit, 200))]]
 
     latency_ms = (time.perf_counter() - t0) * 1000
     record_audit_event(
@@ -564,25 +565,25 @@ def add_to_cart(
         )
         raise exc
 
-    # Single-restaurant cart rule
+    # Single-restaurant cart rule & explicit replace_cart swap support
     existing_items = db.scalars(select(CartItem).where(CartItem.user_id == user.id)).all()
-    if existing_items and existing_items[0].restaurant_id != dish.restaurant_id:
-        if not replace_cart:
-            other_rest = db.get(Restaurant, existing_items[0].restaurant_id)
-            raise GuardrailViolation(
-                code="DIFFERENT_RESTAURANT",
-                message=(
-                    f"Your cart already has items from '{other_rest.name if other_rest else existing_items[0].restaurant_id}'. "
-                    "Clear your cart or pass replace_cart=true to switch restaurants."
-                ),
-                details={
-                    "current_restaurant_id": existing_items[0].restaurant_id,
-                    "requested_restaurant_id": dish.restaurant_id,
-                },
-            )
+    if existing_items and replace_cart:
         for item in existing_items:
             db.delete(item)
         db.flush()
+    elif existing_items and existing_items[0].restaurant_id != dish.restaurant_id:
+        other_rest = db.get(Restaurant, existing_items[0].restaurant_id)
+        raise GuardrailViolation(
+            code="DIFFERENT_RESTAURANT",
+            message=(
+                f"Your cart already has items from '{other_rest.name if other_rest else existing_items[0].restaurant_id}'. "
+                "Clear your cart or pass replace_cart=true to switch restaurants."
+            ),
+            details={
+                "current_restaurant_id": existing_items[0].restaurant_id,
+                "requested_restaurant_id": dish.restaurant_id,
+            },
+        )
 
     existing = db.scalar(
         select(CartItem).where(CartItem.user_id == user.id, CartItem.dish_id == dish.id)

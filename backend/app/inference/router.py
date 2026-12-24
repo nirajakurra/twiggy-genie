@@ -100,6 +100,12 @@ def get_configured_providers() -> list[ProviderSpec]:
     return providers
 
 
+# Short in-memory circuit-breaker cooldown so subsequent tool-calling rounds
+# inside a turn skip models that just returned 429/503/timeout.
+_MODEL_COOLDOWN_UNTIL: dict[tuple[str, str], float] = {}
+_COOLDOWN_SECONDS = 45.0
+
+
 def _estimate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> float:
     pin, pout = MODEL_PRICING_PER_1M.get(model, (0.0, 0.0))
     return round((prompt_tokens * pin + completion_tokens * pout) / 1_000_000, 6)
@@ -121,8 +127,14 @@ async def route_chat_completion(
         return None
 
     last_error: Exception | None = None
+    now = time.monotonic()
+    # Put healthy models first; keep cooled-down models as a last-resort tail.
+    healthy = [p for p in providers if _MODEL_COOLDOWN_UNTIL.get((p.name, p.model), 0.0) <= now]
+    cooling = [p for p in providers if _MODEL_COOLDOWN_UNTIL.get((p.name, p.model), 0.0) > now]
+    ordered = healthy + cooling
+
     async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-        for spec in providers:
+        for spec in ordered:
             payload: dict[str, Any] = {
                 "model": spec.model,
                 "messages": messages,
@@ -140,6 +152,7 @@ async def route_chat_completion(
                 headers["HTTP-Referer"] = "https://twiggy-genie.local"
                 headers["X-Title"] = "Twiggy Genie"
 
+            key = (spec.name, spec.model)
             for attempt in range(2):
                 t0 = time.perf_counter()
                 try:
@@ -147,11 +160,14 @@ async def route_chat_completion(
                     latency_ms = (time.perf_counter() - t0) * 1000
                     if resp.status_code in (429, 500, 502, 503, 504):
                         last_error = RuntimeError(f"{spec.name} HTTP {resp.status_code}: {resp.text[:200]}")
-                        if attempt == 0:
-                            await asyncio.sleep(0.7)
-                            continue
-                        break
+                        # Mark model in short cooldown and fail over right away on 429/503.
+                        _MODEL_COOLDOWN_UNTIL[key] = time.monotonic() + _COOLDOWN_SECONDS
+                        if resp.status_code in (429, 503) or attempt == 1:
+                            break
+                        await asyncio.sleep(0.5)
+                        continue
                     resp.raise_for_status()
+                    _MODEL_COOLDOWN_UNTIL.pop(key, None)
                     data = resp.json()
                     choice = data["choices"][0]
                     msg = choice.get("message", {})
@@ -170,8 +186,9 @@ async def route_chat_completion(
                     )
                 except Exception as exc:
                     last_error = exc
-                    if attempt == 0:
-                        await asyncio.sleep(0.5)
+                    _MODEL_COOLDOWN_UNTIL[key] = time.monotonic() + _COOLDOWN_SECONDS
+                    if attempt == 0 and isinstance(exc, httpx.ConnectError):
+                        await asyncio.sleep(0.4)
                         continue
                     break
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock, Flame, Plus, Search, ShieldAlert, Star, X } from 'lucide-react';
+import { Clock, Flame, Plus, Search, ShieldAlert, Star, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { getCuisineTheme, getDishImage, priceBandLabel } from '../cuisine';
 import type { CartState, CatalogMeta, MenuResponse, RestaurantCard, UserProfile } from '../types';
@@ -11,10 +11,11 @@ interface Props {
   onClearInitial?: () => void;
   onCartUpdated: (cart: CartState) => void;
   onAskGenie: (prompt: string) => void;
+  onOpenGroup: (code: string) => void;
 }
 
-export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, onCartUpdated, onAskGenie }: Props) {
-  const cities = meta?.cities?.length ? meta.cities : [user.city];
+export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, onCartUpdated, onAskGenie, onOpenGroup }: Props) {
+  const cities = ['All Cities', ...(meta?.cities?.length ? meta.cities : [user.city])];
   const cuisines = ['All', ...(meta?.cuisines || [])];
   const [city, setCity] = useState(user.city);
   const [cuisine, setCuisine] = useState('All');
@@ -53,13 +54,13 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
     const t = setTimeout(() => {
       api
         .searchRestaurants({
-          city,
+          city: city === 'All Cities' ? '' : city,
           cuisine: cuisine === 'All' ? undefined : cuisine,
           query: query.trim() || undefined,
           veg_only: vegOnly,
           open_only: openOnly,
           safe_for_profile: false,
-          limit: 30,
+          limit: 200,
         })
         .then((res) => { if (!cancelled) setRestaurants(res.restaurants); })
         .catch(() => {})
@@ -77,6 +78,16 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
       showToast('err', (e as Error).message);
     } finally {
       setMenuLoading(false);
+    }
+  };
+
+  const handleStartGroup = async (restaurantId: string, restaurantName: string) => {
+    try {
+      const grp = await api.createGroup(restaurantId, `${user.name.split(' ')[0]}'s ${restaurantName} Order`);
+      setSelectedMenu(null);
+      onOpenGroup(grp.code);
+    } catch (e) {
+      showToast('err', (e as Error).message);
     }
   };
 
@@ -110,10 +121,10 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
           <div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-ink">
-              Kitchens in {city}
+              {city === 'All Cities' ? 'All Kitchens' : `Kitchens in ${city}`}
             </h1>
             <p className="text-sm text-neutral-500 mt-1">
-              {meta?.stats.restaurants ?? '—'} restaurants · {meta?.stats.dishes.toLocaleString('en-IN') ?? '—'} dishes · Live ETA by distance
+              Showing {restaurants.length} of {meta?.stats.restaurants ?? '—'} restaurants · {meta?.stats.dishes.toLocaleString('en-IN') ?? '—'} dishes · Live ETA by distance
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -233,6 +244,7 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                       </span>
                     </div>
                     <div className="text-xs text-neutral-500 flex items-center gap-1.5">
+                      {city === 'All Cities' && <><span>{r.city}</span><span>·</span></>}
                       <span>{r.cuisine}</span>
                       <span>·</span>
                       <span>{priceBandLabel(r.price_band)}</span>
@@ -291,17 +303,27 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                       )}
                     </div>
                     <div className="flex items-end justify-between gap-3">
-                      <h2 className="text-3xl font-bold tracking-tight">{selectedMenu.restaurant.name}</h2>
-                      <button
-                        onClick={() => {
-                          const rn = selectedMenu.restaurant.name;
-                          setSelectedMenu(null);
-                          onAskGenie(`Pick the best safe dish from ${rn} and preview it`);
-                        }}
-                        className="shrink-0 rounded-full bg-white text-[#111] hover:bg-neutral-100 px-4 py-1.5 text-xs font-bold transition"
-                      >
-                        Ask Genie
-                      </button>
+                      <h2 className="text-2xl sm:text-3xl font-bold tracking-tight truncate">{selectedMenu.restaurant.name}</h2>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {selectedMenu.restaurant.is_open && (
+                          <button
+                            onClick={() => handleStartGroup(selectedMenu.restaurant.id, selectedMenu.restaurant.name)}
+                            className="rounded-full bg-white/15 hover:bg-white/25 backdrop-blur border border-white/30 text-white px-3 py-1.5 text-xs font-bold transition inline-flex items-center gap-1.5"
+                          >
+                            <Users className="w-3.5 h-3.5" /> Group Order
+                          </button>
+                        )}
+                        <button
+                          onClick={() => {
+                            const rn = selectedMenu.restaurant.name;
+                            setSelectedMenu(null);
+                            onAskGenie(`Pick the best safe dish from ${rn} and preview it`);
+                          }}
+                          className="rounded-full bg-white text-[#111] hover:bg-neutral-100 px-4 py-1.5 text-xs font-bold transition"
+                        >
+                          Ask Genie
+                        </button>
+                      </div>
                     </div>
                     <p className="text-xs text-white/80 line-clamp-2">{selectedMenu.restaurant.description}</p>
                   </div>

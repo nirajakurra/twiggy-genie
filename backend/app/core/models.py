@@ -210,3 +210,34 @@ class AuditLog(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class GroupOrder(Base):
+    __tablename__ = "group_orders"
+
+    code: Mapped[str] = mapped_column(String(24), primary_key=True)  # e.g. GRP-A1B2C3
+    host_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False)
+    restaurant_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False, default="Group Order")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="OPEN")  # OPEN | CHECKED_OUT
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    items: Mapped[list[GroupOrderItem]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", order_by="GroupOrderItem.id"
+    )
+
+
+class GroupOrderItem(Base):
+    __tablename__ = "group_order_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_code: Mapped[str] = mapped_column(ForeignKey("group_orders.code", ondelete="CASCADE"), index=True, nullable=False)
+    added_by: Mapped[str] = mapped_column(String(80), nullable=False, default="Friend")
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id", ondelete="CASCADE"), nullable=False)
+    dish_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    unit_price: Mapped[int] = mapped_column(Integer, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    group: Mapped[GroupOrder] = relationship(back_populates="items")

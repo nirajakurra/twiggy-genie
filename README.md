@@ -25,7 +25,8 @@
 | **G3** Live order tracking pushed over SSE (`GET /api/orders/{id}/stream`) | ✅ Done |
 | **Bonus 1** Hinglish support (*"kuch teekha under 300 bhej do"*) | ✅ Done |
 | **Bonus 2** Voice ordering (Web Speech API mic input + optional TTS read-back) | ✅ Done |
-| **Bonus 3** Time-of-day smart meal suggestions (`GET /api/suggestions`) | ✅ Done |
+| **Bonus 3** Time-of-day **+ live weather** smart meal suggestions (`GET /api/suggestions` via Open-Meteo, zero key) | ✅ Done |
+| **Bonus 4** **Group Orders** with shareable `/#group/<code>` link (friends browse & add without logging in; host checkout enforces code guardrails) | ✅ Done |
 | **Unique Extra** Live **Security Shield** modal (`POST /api/security/redteam`) firing 5 real attacks on demand | ✅ Done |
 
 ---
@@ -117,7 +118,10 @@ Intent #6 mentions `"Spice House 7"`, whereas restaurant `R007` in `data/restaur
 - **Entry Landing (`Problem → Solution`):** Clearly presents the Round 2 problem, 3-piece MCP architecture (`Commerce API`, `Remote /mcp`, `Genie Agent`), and a highlighted glowing live chat box.
 - **3-Panel Active Genie Workspace (`#genie`):** Streaming Chat + Always-Visible Live Cart + Always-Visible MCP Tool Calls + live SSE Order Status push.
 - **46/46 Exact Recipe Photos (`frontend/public/images/dishes/`):** Every unique dish name across all 3,000 items displays its own matching locally bundled photo.
+- **All 120 Restaurants Browseable (`#explore`):** Select **`All Cities`** to browse all 120 kitchens across all 6 cities (with live city tags and exact dish IDs).
+- **Shareable Group Orders (`#group/<code>`):** Open any open restaurant → click **Group Order** → copy the link for friends to add items without signing in. Host checkout enforces all diet & allergen code guardrails (`403` for non-hosts).
 - **Smart Pick Engine (`#smart`):** Live SQL filtering funnel (`GET /api/canvas/analyze`), crisp pill controls, and explainable `0–100` score breakdown.
+- **Inference Circuit-Breaker (`backend/app/inference/router.py`):** Latest Gemini 3.x cascade (`gemini-3.8-flash` → `gemini-3.5-flash` → `gemini-3.1-flash-lite`) with 45s per-model cooldown on `429`/`503`/timeout so multi-tool turns stay fast under rate limits.
 - **Safety & Red-Team Center (`#safety`):** Live 5-attack self-test + SIEM-style JSON audit feed.
 - **Dynamic DB-driven metadata (`GET /api/meta`):** Zero hardcoded city/cuisine/allergen/count lists.
 
