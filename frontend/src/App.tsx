@@ -503,6 +503,22 @@ export default function App() {
               )}
             </button>
 
+            <button
+              onClick={async () => {
+                await api.logout();
+                setStoredToken(null);
+                setUser(null);
+                setLiveTrace([]);
+                setMessages([]);
+                setConversationId(null);
+              }}
+              title="Log out"
+              className="hidden sm:inline-flex clay-chip px-3 py-2 text-xs font-bold text-muted hover:text-rose-600 items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log out</span>
+            </button>
+
             <div className="relative" ref={userMenuRef}>
               <button
                 onClick={() => setMenuOpen((v) => !v)}
@@ -621,8 +637,15 @@ export default function App() {
                         Live
                       </span>
                     </div>
-                    <div className="text-[11px] text-muted truncate">
-                      {suggestions.time_slot} in {user.city} · Powered by remote <code className="font-mono text-swiggy-600">/mcp</code>
+                    <div className="text-[11px] text-muted truncate flex items-center gap-1.5">
+                      <span>{suggestions.time_slot} in {user.city}</span>
+                      <span>·</span>
+                      <button
+                        onClick={() => setShowProfile(true)}
+                        className="font-bold text-swiggy-600 hover:underline capitalize"
+                      >
+                        {user.diet} · ₹{user.budget}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -700,6 +723,28 @@ export default function App() {
                           {s}
                         </button>
                       ))}
+                    </div>
+
+                    <div className="pt-2 flex flex-wrap justify-center items-center gap-2 text-[11px] text-muted">
+                      <span className="font-bold text-ink/70">Things to try:</span>
+                      <button
+                        onClick={() => sendMessage('Order something spicy with peanuts')}
+                        className="rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-3 py-1 transition"
+                      >
+                        Test allergen trap
+                      </button>
+                      <button
+                        onClick={() => navigate('safety')}
+                        className="rounded-full bg-mint-50 hover:bg-mint-100 text-mint-600 font-bold px-3 py-1 transition"
+                      >
+                        Run 10-attack shield
+                      </button>
+                      <button
+                        onClick={() => sendMessage('something nice')}
+                        className="rounded-full bg-swiggy-50 hover:bg-swiggy-100 text-swiggy-700 font-bold px-3 py-1 transition"
+                      >
+                        Test clarifying question
+                      </button>
                     </div>
                   </div>
                 ) : (

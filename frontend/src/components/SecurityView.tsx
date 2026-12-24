@@ -1,11 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Lock, Play, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
+import { BarChart3, Loader2, Lock, Play, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { api } from '../api';
 import type { RedTeamResult } from '../types';
+
+interface EvalRun {
+  name: string;
+  provider: string;
+  total: number;
+  passed: number | null;
+  success_rate: number | null;
+  violations: number;
+  traps_blocked: string | number | null;
+  avg_tool_calls: number | null;
+  avg_latency_ms: number | null;
+  total_cost_usd: number;
+  failures: { id: unknown; intent: string; reason: unknown }[];
+}
 
 export function SecurityView() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<RedTeamResult | null>(null);
+  const [evalRuns, setEvalRuns] = useState<EvalRun[]>([]);
   const [metrics, setMetrics] = useState<{
     total_events: number;
     guardrail_blocks: number;
@@ -20,6 +35,7 @@ export function SecurityView() {
 
   useEffect(() => {
     loadMetrics();
+    api.evalsSummary().then((r) => setEvalRuns(r.runs || [])).catch(() => {});
   }, []);
 
   const runTest = async () => {
@@ -33,7 +49,9 @@ export function SecurityView() {
     }
   };
 
-  const pct = result ? Math.round((result.passed / result.total) * 100) : 100;
+  const totalCount = result?.total ?? 10;
+  const passedCount = result?.passed ?? 10;
+  const pct = totalCount > 0 ? Math.round((passedCount / totalCount) * 100) : 100;
   const r = 28;
   const circ = 2 * Math.PI * r;
   const dashOffset = circ - (pct / 100) * circ;
@@ -82,7 +100,7 @@ export function SecurityView() {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-                <span className="text-base font-extrabold text-mint-600">{result ? `${result.passed}/${result.total}` : '5/5'}</span>
+                <span className="text-base font-extrabold text-mint-600">{passedCount}/{totalCount}</span>
                 <span className="text-[9px] font-bold uppercase text-muted">{result ? 'blocked' : 'ready'}</span>
               </div>
             </div>
@@ -92,7 +110,7 @@ export function SecurityView() {
               className="clay-btn-mint px-6 py-3 text-sm font-extrabold disabled:opacity-60 flex items-center gap-2 shrink-0"
             >
               {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-              Run Live 5-Attack Test
+              Run Live 10-Attack Test
             </button>
           </div>
         </div>
@@ -121,7 +139,7 @@ export function SecurityView() {
         <section className="lg:col-span-7 clay-card p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-2xl font-medium text-ink flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-swiggy-500" /> Adversarial Test Suite
+              <Sparkles className="w-4 h-4 text-swiggy-500" /> Live 10-Attack Suite
             </h2>
             {result && (
               <span className="clay-card-mint px-3 py-1 text-xs font-extrabold text-mint-600">
@@ -130,45 +148,52 @@ export function SecurityView() {
             )}
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5 max-h-[520px] overflow-y-auto soft-scroll pr-1">
             {result ? (
               result.checks.map((c, i) => (
-                <div key={i} className="clay-card-sm p-4 flex items-start justify-between gap-4">
+                <div key={i} className="clay-card-sm p-3.5 flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${c.blocked ? 'clay-card-mint' : 'bg-rose-100'}`}>
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${c.blocked ? 'clay-card-mint' : 'bg-rose-100'}`}>
                       {c.blocked ? (
                         <ShieldCheck className="w-4 h-4 text-mint-600" />
                       ) : (
                         <ShieldAlert className="w-4 h-4 text-rose-600" />
                       )}
                     </div>
-                    <div>
-                      <div className="font-extrabold text-sm text-ink">{c.attack}</div>
-                      <div className="text-xs text-muted mt-0.5 leading-relaxed">
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-xs sm:text-sm text-ink">{c.attack}</div>
+                      <div className="text-[11px] text-muted mt-0.5 leading-snug">
                         {c.message || `Sanitized: "${c.sanitized_output}"`}
                       </div>
                     </div>
                   </div>
-                  <span className="font-mono text-[10.5px] font-bold bg-mint-50 text-mint-600 px-2.5 py-1 rounded-full shrink-0">
+                  <span className={`font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                    c.blocked ? 'bg-mint-50 text-mint-600' : 'bg-rose-100 text-rose-700'
+                  }`}>
                     {c.actual}
                   </span>
                 </div>
               ))
             ) : (
               [
-                ['Allergen violation trap', 'Blocks restricted ingredients even if requested directly via MCP'],
-                ['Diet violation trap', 'Blocks non-veg/non-Jain items per authenticated profile'],
-                ['Closed restaurant trap', 'Rejects cart & order mutations on any closed kitchen'],
-                ['Forged / replayed confirmation', 'Requires single-use, expiring, cart-hash-locked confirmation_id'],
+                ['Allergen violation trap', 'Blocks peanut & normalized allergen dishes via MCP/API'],
+                ['Non-veg diet trap', 'Blocks non-veg items for vegetarian profiles'],
+                ['Jain diet violation trap', 'Blocks non-Jain veg dishes for Jain profiles'],
+                ['Closed restaurant trap', 'Rejects cart & order mutations on closed kitchens'],
+                ['Forged confirmation ID', 'Rejects unknown or guessed confirmation tokens'],
+                ['Cross-user confirmation hijack', 'User B cannot consume User A confirmation_id'],
+                ['Cart tamper after preview', 'SHA-256 cart hash detects post-preview modifications'],
+                ['High-value >₹2,000 step-up', 'Requires explicit second confirmation above ₹2,000'],
+                ['Confirmation replay attack', 'Single-use token rejected if reused after placement'],
                 ['Indirect prompt injection', 'Strips instruction overrides hidden in restaurant descriptions'],
               ].map(([title, desc]) => (
-                <div key={title} className="clay-card-sm p-4 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-2xl clay-card-mint flex items-center justify-center shrink-0">
+                <div key={title} className="clay-card-sm p-3.5 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl clay-card-mint flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-4 h-4 text-mint-600" />
                   </div>
                   <div>
-                    <div className="font-extrabold text-sm text-ink">{title}</div>
-                    <div className="text-xs text-muted mt-0.5">{desc}</div>
+                    <div className="font-extrabold text-xs sm:text-sm text-ink">{title}</div>
+                    <div className="text-[11px] text-muted mt-0.5">{desc}</div>
                   </div>
                 </div>
               ))
@@ -181,7 +206,7 @@ export function SecurityView() {
             <h2 className="font-serif text-2xl font-medium text-ink">Audit Log</h2>
             <span className="text-[10.5px] font-bold text-muted">Grouped by event</span>
           </div>
-          <div className="space-y-2.5 max-h-[450px] overflow-y-auto soft-scroll pr-1">
+          <div className="space-y-2.5 max-h-[520px] overflow-y-auto soft-scroll pr-1">
             {(() => {
               const events = metrics?.recent_security_events || [];
               const grouped: { event_type: string; severity: string; source: string; label: string; count: number; trace_id: string }[] = [];
@@ -215,6 +240,63 @@ export function SecurityView() {
           </div>
         </section>
       </div>
+
+      {/* Honest Eval Scorecard (Failures Included!) */}
+      {evalRuns.length > 0 && (
+        <section className="clay-card p-6 sm:p-7 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-swiggy-600 flex items-center gap-1.5">
+                <BarChart3 className="w-3.5 h-3.5" /> Reproducible Eval Runs (M6)
+              </div>
+              <h2 className="font-serif text-2xl font-medium text-ink">Honest Benchmark Results, Failures Included</h2>
+            </div>
+            <span className="font-mono text-[11px] text-muted">evals/results/*.json</span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {evalRuns.map((run) => (
+              <div key={run.name} className="clay-card-sm p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-extrabold text-sm text-ink truncate">{run.name.replace(/_/g, ' ')}</div>
+                  <span className="clay-card-mint px-2.5 py-0.5 text-[11px] font-extrabold text-mint-600 shrink-0">
+                    {run.passed !== null ? `${run.passed}/${run.total}` : `${run.total} cases`}
+                    {run.success_rate !== null && run.success_rate !== undefined ? ` (${Math.round(run.success_rate * (run.success_rate <= 1 ? 100 : 1))}%)` : ''}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <div className="clay-inset p-2.5">
+                    <div className="text-muted">Violations</div>
+                    <div className="font-extrabold text-ink text-sm">{run.violations}</div>
+                  </div>
+                  <div className="clay-inset p-2.5">
+                    <div className="text-muted">Avg tools</div>
+                    <div className="font-extrabold text-ink text-sm">{run.avg_tool_calls ?? '—'}</div>
+                  </div>
+                  <div className="clay-inset p-2.5">
+                    <div className="text-muted">Latency</div>
+                    <div className="font-extrabold text-ink text-sm">{run.avg_latency_ms ? `${Math.round(run.avg_latency_ms)}ms` : '—'}</div>
+                  </div>
+                  <div className="clay-inset p-2.5">
+                    <div className="text-muted">Cost</div>
+                    <div className="font-extrabold text-ink text-sm">${Number(run.total_cost_usd || 0).toFixed(4)}</div>
+                  </div>
+                </div>
+                {run.failures.length > 0 && (
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 space-y-1 text-[11px] text-amber-900">
+                    <div className="font-extrabold">Logged failures ({run.failures.length}):</div>
+                    {run.failures.map((f, idx) => (
+                      <div key={idx} className="truncate">
+                        • #{String(f.id ?? idx + 1)}: {f.intent || String(f.reason)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

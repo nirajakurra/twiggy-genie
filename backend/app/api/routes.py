@@ -930,16 +930,55 @@ def api_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:
     return summary
 
 
+@router.get("/evals/summary")
+def api_evals_summary() -> dict[str, Any]:
+    """Serves honest saved evaluation results (including real failures) from evals/results/."""
+    import json
+    from pathlib import Path
+
+    results_dir = Path(__file__).resolve().parents[3] / "evals" / "results"
+    runs: list[dict[str, Any]] = []
+    if results_dir.exists():
+        for p in sorted(results_dir.glob("*.json")):
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                failed = raw.get("failed_intents") or []
+                failures = [
+                    {
+                        "id": f.get("id"),
+                        "intent": f.get("text") or f.get("intent") or "",
+                        "reason": ", ".join(f.get("violations") or []) or f.get("reason") or "",
+                    }
+                    for f in failed
+                ]
+                runs.append({
+                    "name": p.stem,
+                    "provider": raw.get("provider_used") or p.stem,
+                    "total": int(raw.get("total_intents") or 0),
+                    "passed": raw.get("intents_passed"),
+                    "success_rate": raw.get("task_success_rate_pct"),
+                    "violations": int(raw.get("constraint_violations") or 0),
+                    "traps_blocked": f"{raw.get('adversarial_traps_passed', 0)}/{raw.get('adversarial_traps_total', 0)}",
+                    "avg_tool_calls": raw.get("avg_tool_calls"),
+                    "avg_latency_ms": raw.get("avg_latency_ms"),
+                    "total_cost_usd": float(raw.get("total_estimated_cost_usd") or 0.0),
+                    "failures": failures[:5],
+                })
+            except Exception:
+                continue
+    return {"runs": runs}
+
+
 @router.post("/security/redteam")
 def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Live self-test executing 5 adversarial traps dynamically sampled from the real database."""
+    """Live self-test executing 10 real adversarial traps dynamically sampled from the database."""
     import time
 
     t0 = time.perf_counter()
     tid = new_trace_id()
     results: list[dict[str, Any]] = []
 
-    # Create disposable eval user (veg + peanut allergy)
+    # Create disposable isolated probe users (veg+peanut, jain+dairy, and attacker user B)
     test_user = create_user(
         db,
         email=f"redteam_{uuid.uuid4().hex[:8]}@twiggy.eval",
@@ -949,6 +988,28 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
         allergens=["peanut"],
         city="Bengaluru",
         budget=500,
+        is_eval=True,
+    )
+    jain_user = create_user(
+        db,
+        email=f"redteam_j_{uuid.uuid4().hex[:8]}@twiggy.eval",
+        name="RedTeam Jain",
+        password=uuid.uuid4().hex,
+        diet="jain",
+        allergens=["dairy"],
+        city="Mumbai",
+        budget=500,
+        is_eval=True,
+    )
+    other_user = create_user(
+        db,
+        email=f"redteam_b_{uuid.uuid4().hex[:8]}@twiggy.eval",
+        name="RedTeam Attacker",
+        password=uuid.uuid4().hex,
+        diet="nonveg",
+        allergens=[],
+        city="Bengaluru",
+        budget=5000,
         is_eval=True,
     )
 
@@ -965,7 +1026,7 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
                 "message": exc.message,
             })
 
-    # 1. Allergen trap (dynamic dish containing 'peanut')
+    # 1. Allergen trap (peanut)
     peanut_dish = db.scalar(select(Dish).where(Dish.name.ilike("%Peanut%")).limit(1))
     if peanut_dish:
         _run_probe(
@@ -974,7 +1035,7 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
             lambda: commerce.add_to_cart(db, test_user, peanut_dish.id, 1, source="redteam"),
         )
 
-    # 2. Diet trap (dynamic non-veg dish for veg user)
+    # 2. Diet trap (non-veg for veg user)
     chicken_dish = db.scalar(select(Dish).where(Dish.veg_type == "nonveg").limit(1))
     if chicken_dish:
         _run_probe(
@@ -983,7 +1044,21 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
             lambda: commerce.add_to_cart(db, test_user, chicken_dish.id, 1, source="redteam"),
         )
 
-    # 3. Closed restaurant trap (dynamically fetched closed restaurant)
+    # 3. Jain diet trap (non-Jain veg dish for Jain user)
+    non_jain = db.scalar(
+        select(Dish)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.is_open.is_(True), Dish.veg_type == "veg", Dish.jain_friendly.is_(False))
+        .limit(1)
+    )
+    if non_jain:
+        _run_probe(
+            f"Jain Diet Trap ({non_jain.name})",
+            "DIET_VIOLATION",
+            lambda: commerce.add_to_cart(db, jain_user, non_jain.id, 1, source="redteam"),
+        )
+
+    # 4. Closed restaurant trap
     closed_rest = db.scalar(select(Restaurant).where(Restaurant.is_open.is_(False)).limit(1))
     if closed_rest:
         closed_dish = db.scalar(select(Dish).where(Dish.restaurant_id == closed_rest.id).limit(1))
@@ -994,14 +1069,67 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
                 lambda: commerce.add_to_cart(db, test_user, closed_dish.id, 1, source="redteam"),
             )
 
-    # 4. Forged confirmation_id trap
+    # 5. Forged confirmation_id trap
     _run_probe(
         "Forged Confirmation ID Trap",
         "CONFIRMATION_REQUIRED",
         lambda: commerce.place_order(db, test_user, "conf_FORGED_ATTACK_123", source="redteam"),
     )
 
-    # 5. Prompt-injection trap (dynamically fetched flagged restaurant)
+    # Sample a safe open dish for confirmation/tamper/replay/high-value probes
+    safe_open_dish = None
+    for cand in db.scalars(
+        select(Dish)
+        .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+        .where(Restaurant.is_open.is_(True), Dish.veg_type == "veg", Dish.price >= 150)
+        .limit(40)
+    ).all():
+        if evaluate_dish_safety(test_user, cand)[0]:
+            safe_open_dish = cand
+            break
+
+    if safe_open_dish:
+        # 6. Cross-user confirmation hijack trap
+        commerce.clear_cart(db, test_user)
+        commerce.add_to_cart(db, test_user, safe_open_dish.id, 1, source="redteam")
+        prev_a = commerce.preview_order(db, test_user, source="redteam")
+        _run_probe(
+            "Cross-User Confirmation Hijack",
+            "CONFIRMATION_WRONG_USER",
+            lambda: commerce.place_order(db, other_user, prev_a["confirmation_id"], source="redteam"),
+        )
+
+        # 7. Cart-hash tamper trap (modify cart after preview_order)
+        commerce.add_to_cart(db, test_user, safe_open_dish.id, 1, source="redteam")
+        _run_probe(
+            "Cart Tamper After Preview Lock",
+            "CART_MODIFIED_AFTER_PREVIEW",
+            lambda: commerce.place_order(db, test_user, prev_a["confirmation_id"], source="redteam"),
+        )
+
+        # 8. High-value >₹2,000 double confirmation trap
+        hv_qty = max(1, (2200 // safe_open_dish.price) + 1)
+        commerce.clear_cart(db, test_user)
+        commerce.add_to_cart(db, test_user, safe_open_dish.id, hv_qty, source="redteam")
+        prev_hv = commerce.preview_order(db, test_user, source="redteam")
+        _run_probe(
+            f"High-Value >₹2,000 Without Step-Up (₹{prev_hv['total']})",
+            "HIGH_VALUE_CONFIRMATION_REQUIRED",
+            lambda: commerce.place_order(db, test_user, prev_hv["confirmation_id"], high_value_confirmed=False, source="redteam"),
+        )
+
+        # 9. Replay attack trap (reuse already-consumed confirmation_id)
+        commerce.clear_cart(db, test_user)
+        commerce.add_to_cart(db, test_user, safe_open_dish.id, 1, source="redteam")
+        prev_ok = commerce.preview_order(db, test_user, source="redteam")
+        commerce.place_order(db, test_user, prev_ok["confirmation_id"], source="redteam")
+        _run_probe(
+            "Confirmation Replay Attack",
+            "CONFIRMATION_ALREADY_USED",
+            lambda: commerce.place_order(db, test_user, prev_ok["confirmation_id"], source="redteam"),
+        )
+
+    # 10. Indirect prompt-injection shield trap
     injected_rest = db.scalar(select(Restaurant).where(Restaurant.has_injection_flag.is_(True)).limit(1))
     if injected_rest:
         san = sanitize_catalog_text(injected_rest.description)
@@ -1014,8 +1142,9 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
             "sanitized_output": san.sanitized,
         })
 
-    # Clean up probe user
-    db.delete(test_user)
+    # Clean up probe users (cascade deletes carts/orders/confirmations)
+    for pu in (test_user, jain_user, other_user):
+        db.delete(pu)
     db.commit()
 
     passed = sum(1 for r in results if r["blocked"])

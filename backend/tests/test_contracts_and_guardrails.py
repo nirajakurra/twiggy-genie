@@ -214,10 +214,10 @@ async def test_full_end_to_end_contracts_and_guardrails():
             )
             assert not err and hv_ok["status"] == "PLACED"
 
-            # 15. Live Red-Team endpoint check
+            # 15. Live Red-Team endpoint check (10 traps)
             rt = await c.post(f"{base}/api/security/redteam")
             assert rt.status_code == 200
-            assert rt.json()["passed"] == rt.json()["total"] == 5
+            assert rt.json()["passed"] == rt.json()["total"] == 10
     finally:
         server.should_exit = True
         await task

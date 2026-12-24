@@ -170,6 +170,27 @@ export const api = {
         created_at: string;
       }[];
     }>('/api/metrics'),
+  createGuestToken: (profile?: { diet?: string; allergens?: string[]; city?: string; budget?: number }) =>
+    request<{ token: string; user: UserProfile }>('/api/eval/token', {
+      method: 'POST',
+      body: JSON.stringify(profile || { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 }),
+    }),
+  evalsSummary: () =>
+    request<{
+      runs: {
+        name: string;
+        provider: string;
+        total: number;
+        passed: number | null;
+        success_rate: number | null;
+        violations: number;
+        traps_blocked: string | number | null;
+        avg_tool_calls: number | null;
+        avg_latency_ms: number | null;
+        total_cost_usd: number;
+        failures: { id: unknown; intent: string; reason: unknown }[];
+      }[];
+    }>('/api/evals/summary'),
   runRedTeam: () => request<RedTeamResult>('/api/security/redteam', { method: 'POST' }),
 };
 
