@@ -131,7 +131,9 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                 {city === 'All Cities' ? 'All Kitchens' : `Kitchens in ${city}`}
               </h1>
               <p className="text-sm text-muted mt-0.5">
-                Showing <strong className="text-ink">{restaurants.length}</strong> of {meta?.stats.restaurants ?? '—'} restaurants · {meta?.stats.dishes.toLocaleString('en-IN') ?? '—'} dishes · Live ETA by distance
+                {loading
+                  ? <span className="animate-pulse">Searching kitchens…</span>
+                  : <>Showing <strong className="text-ink">{restaurants.length}</strong> of {meta?.stats.restaurants ?? '—'} restaurants · {meta?.stats.dishes.toLocaleString('en-IN') ?? '—'} dishes · Live ETA by distance</>}
               </p>
             </div>
           </div>
@@ -253,7 +255,8 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <span className="absolute bottom-2.5 left-2.5 rounded-full bg-white/95 backdrop-blur px-2.5 py-1 text-[11px] font-extrabold text-ink shadow flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-swiggy-500" /> {r.eta_minutes} min
+                    <Clock className="w-3 h-3 text-swiggy-500" />
+                    {r.in_delivery_range === false ? 'Out of range' : `${r.eta_minutes} min`}
                   </span>
                   <span className="absolute top-2.5 right-2.5 rounded-full bg-mint-500 text-white px-2.5 py-0.5 text-[11px] font-extrabold shadow flex items-center gap-1">
                     <Star className="w-3 h-3 fill-white text-white" /> {r.rating.toFixed(1)}

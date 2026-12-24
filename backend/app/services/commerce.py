@@ -62,8 +62,12 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 def compute_eta_minutes(user: User, restaurant: Restaurant, prep_minutes: int = 15) -> tuple[float, int]:
     dist_km = haversine_km(user.lat, user.lng, restaurant.lat, restaurant.lng)
-    # Realistic intra-city travel time (~3 min/km, min 5 min, capped reasonably)
-    travel_minutes = max(5, min(35, round(dist_km * 3.0)))
+    # Realistic intra-city travel time (~3 min/km, min 5 min).
+    # Do NOT artificially cap cross-city distances (>35 km) to fake 45-min delivery!
+    if dist_km <= 35.0:
+        travel_minutes = max(5, round(dist_km * 3.0))
+    else:
+        travel_minutes = round(dist_km * 1.5)  # Honest inter-city estimate (flagged out of range)
     return round(dist_km, 2), int(prep_minutes) + int(travel_minutes)
 
 
@@ -109,6 +113,7 @@ def _format_restaurant(
         "price_band": rest.price_band,
         "distance_km": dist_km,
         "eta_minutes": eta_min,
+        "in_delivery_range": rest.city.strip().lower() == user.city.strip().lower() and dist_km <= 35.0,
         "min_dish_price": min_price,
         "matching_safe_dishes": len(safe_dishes),
         "sample_dishes": [

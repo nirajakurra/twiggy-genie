@@ -227,7 +227,8 @@ def api_canvas_analyze(
         spice_target = (spice_min + spice_max) / 2.0
         spice_dist = abs(d.spice_level - spice_target) / 5.0
         spice_pts = round(max(0.0, (1.0 - spice_dist)) * 15, 1)
-        total_score = min(100, round(rating_pts + speed_pts + budget_pts + spice_pts))
+        exact_sum = round(rating_pts + speed_pts + budget_pts + spice_pts, 1)
+        total_score = min(100, round(exact_sum))
 
         reasons: list[str] = []
         if d.rating >= 4.5 or r.rating >= 4.6:
@@ -264,6 +265,7 @@ def api_canvas_analyze(
                     "speed": speed_pts,
                     "budget": budget_pts,
                     "spice": spice_pts,
+                    "exact_total": exact_sum,
                 },
                 "reasons": reasons[:3],
             }
@@ -931,6 +933,9 @@ def api_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:
 @router.post("/security/redteam")
 def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
     """Live self-test executing 5 adversarial traps dynamically sampled from the real database."""
+    import time
+
+    t0 = time.perf_counter()
     tid = new_trace_id()
     results: list[dict[str, Any]] = []
 
@@ -1014,12 +1019,14 @@ def api_run_redteam(db: Session = Depends(get_db)) -> dict[str, Any]:
     db.commit()
 
     passed = sum(1 for r in results if r["blocked"])
+    latency_ms = round((time.perf_counter() - t0) * 1000, 2)
     record_audit_event(
         db,
         event_type="redteam_selftest",
         source="redteam",
         severity="info",
         trace_id=tid,
+        latency_ms=latency_ms,
         details={"passed": passed, "total": len(results)},
     )
-    return {"trace_id": tid, "passed": passed, "total": len(results), "checks": results}
+    return {"trace_id": tid, "passed": passed, "total": len(results), "latency_ms": latency_ms, "checks": results}

@@ -40,6 +40,7 @@ export interface RestaurantCard {
   price_band: number;
   distance_km: number;
   eta_minutes: number;
+  in_delivery_range?: boolean;
   min_dish_price: number;
   matching_safe_dishes: number;
   data_safety: {
@@ -197,7 +198,7 @@ export interface CanvasDishPoint {
   restaurant_rating: number;
   injection_sanitized: boolean;
   match_score: number;
-  score_breakdown: { rating: number; speed: number; budget: number; spice: number };
+  score_breakdown: { rating: number; speed: number; budget: number; spice: number; exact_total?: number };
   reasons: string[];
 }
 

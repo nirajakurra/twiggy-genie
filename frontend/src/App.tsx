@@ -683,7 +683,7 @@ export default function App() {
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+                    <div className="flex flex-wrap justify-center gap-2 pt-2">
                       {(suggestions.suggestions.length > 0
                         ? suggestions.suggestions
                         : [
@@ -695,7 +695,7 @@ export default function App() {
                         <button
                           key={i}
                           onClick={() => sendMessage(s)}
-                          className="clay-chip px-4 py-2 text-xs font-semibold text-ink hover:text-swiggy-600 text-left"
+                          className="clay-chip px-3.5 py-2 text-[11.5px] font-semibold text-ink hover:text-swiggy-600 text-left leading-snug"
                         >
                           {s}
                         </button>
@@ -919,7 +919,7 @@ export default function App() {
                       return (
                         <span
                           key={tool}
-                          className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+                          className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold transition whitespace-nowrap ${
                             hit
                               ? 'bg-mint-500 text-white shadow-sm'
                               : 'bg-white/80 text-muted border border-line'
@@ -1048,7 +1048,7 @@ export default function App() {
                     Top picks in {user.city}
                   </h2>
                   <p className="text-xs sm:text-sm text-muted">
-                    {meta?.stats.restaurants ?? 120} kitchens · {meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes with verified exact photos.
+                    {meta?.stats.restaurants ?? 120} kitchens · {meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes across 6 cities with live ETA and safety filtering.
                   </p>
                 </div>
                 <button
@@ -1188,6 +1188,20 @@ export default function App() {
                   <span className="font-semibold">₹{it.line_total}</span>
                 </div>
               ))}
+              <div className="border-t border-line pt-2.5 space-y-1 text-xs">
+                <div className="flex justify-between text-muted">
+                  <span>Item subtotal</span>
+                  <span>₹{previewModal.subtotal}</span>
+                </div>
+                <div className="flex justify-between text-muted">
+                  <span>Delivery fee</span>
+                  <span>{previewModal.delivery_fee === 0 ? 'Free' : `₹${previewModal.delivery_fee}`}</span>
+                </div>
+                <div className="flex justify-between text-muted">
+                  <span>Tax (5%)</span>
+                  <span>₹{previewModal.tax}</span>
+                </div>
+              </div>
               <div className="border-t border-line pt-2.5 flex justify-between font-extrabold text-base text-ink">
                 <span>Total</span>
                 <span>₹{previewModal.total}</span>
@@ -1211,7 +1225,18 @@ export default function App() {
       )}
 
       {showProfile && (
-        <ProfileModal user={user} meta={meta} onSaved={(u) => { setUser(u); loadAll(u); }} onClose={() => setShowProfile(false)} />
+        <ProfileModal
+          user={user}
+          meta={meta}
+          onSaved={(u) => {
+            setUser(u);
+            setLiveTrace([]);
+            setMessages([]);
+            setConversationId(null);
+            loadAll(u);
+          }}
+          onClose={() => setShowProfile(false)}
+        />
       )}
     </div>
   );

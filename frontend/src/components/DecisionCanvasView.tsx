@@ -354,6 +354,9 @@ export function DecisionCanvasView({ user, meta, onCartUpdated, onAskGenie }: Pr
                 </div>
               ))}
             </div>
+            <div className="text-[11px] font-mono text-muted text-right">
+              Sum: {selected.score_breakdown.rating} + {selected.score_breakdown.speed} + {selected.score_breakdown.budget} + {selected.score_breakdown.spice} = <strong className="text-ink">{(selected.score_breakdown.rating + selected.score_breakdown.speed + selected.score_breakdown.budget + selected.score_breakdown.spice).toFixed(1)} / 100</strong>
+            </div>
 
             <div className="flex flex-wrap gap-3 pt-1">
               <button onClick={() => handleAdd(selected)} className="clay-btn-orange px-6 py-3 text-sm font-extrabold flex items-center gap-2">
