@@ -8,9 +8,185 @@
   }
   body {
     font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #ffffff;
-    color: #111111;
+    background-color: #FFF5EA;
+    background-image:
+      radial-gradient(at 8% 4%, rgba(255, 206, 158, 0.55) 0px, transparent 42%),
+      radial-gradient(at 92% 8%, rgba(255, 224, 194, 0.65) 0px, transparent 40%),
+      radial-gradient(at 80% 90%, rgba(201, 242, 224, 0.35) 0px, transparent 45%),
+      radial-gradient(at 15% 88%, rgba(255, 214, 186, 0.45) 0px, transparent 45%);
+    background-attachment: fixed;
+    color: #282C3F;
     -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+}
+
+/* =========================================================
+   SWIGGY x CLAYMORPHISM DESIGN TOKENS
+   Soft inflated 3D surfaces: outer warm shadow + inner top
+   bright bevel + inner bottom warm tint shade.
+   ========================================================= */
+
+@layer components {
+  .clay-card {
+    background: linear-gradient(145deg, #FFFFFF 0%, #FFF9F2 100%);
+    border-radius: 28px;
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      12px 16px 32px rgba(217, 134, 67, 0.14),
+      4px 6px 14px rgba(40, 44, 63, 0.05),
+      inset -5px -6px 14px rgba(235, 190, 150, 0.24),
+      inset 5px 6px 14px rgba(255, 255, 255, 0.98);
+  }
+
+  .clay-card-sm {
+    background: linear-gradient(145deg, #FFFFFF 0%, #FFF8F0 100%);
+    border-radius: 22px;
+    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+      8px 10px 22px rgba(217, 134, 67, 0.13),
+      2px 4px 8px rgba(40, 44, 63, 0.04),
+      inset -3px -4px 9px rgba(235, 190, 150, 0.22),
+      inset 3px 4px 9px rgba(255, 255, 255, 0.95);
+  }
+
+  .clay-card-peach {
+    background: linear-gradient(145deg, #FFF1E3 0%, #FFE4CB 100%);
+    border-radius: 28px;
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      10px 14px 28px rgba(252, 128, 25, 0.16),
+      inset -4px -5px 12px rgba(238, 156, 86, 0.24),
+      inset 4px 5px 12px rgba(255, 255, 255, 0.85);
+  }
+
+  .clay-card-mint {
+    background: linear-gradient(145deg, #EFFFF8 0%, #DCF7EB 100%);
+    border-radius: 22px;
+    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+      6px 9px 20px rgba(27, 166, 114, 0.14),
+      inset -3px -4px 10px rgba(27, 166, 114, 0.14),
+      inset 3px 4px 10px rgba(255, 255, 255, 0.95);
+  }
+
+  .clay-card-hero {
+    background: linear-gradient(135deg, #FC8019 0%, #FF963D 55%, #FF6B2B 100%);
+    border-radius: 30px;
+    border: 2px solid rgba(255, 224, 194, 0.55);
+    box-shadow:
+      0 18px 40px rgba(252, 128, 25, 0.30),
+      0 6px 14px rgba(196, 86, 4, 0.18),
+      inset -6px -8px 18px rgba(196, 86, 4, 0.32),
+      inset 6px 8px 18px rgba(255, 228, 196, 0.48);
+  }
+
+  .clay-nav {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 246, 237, 0.90) 100%);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-radius: 9999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 12px 28px rgba(217, 134, 67, 0.16),
+      0 3px 8px rgba(40, 44, 63, 0.05),
+      inset -2px -3px 8px rgba(235, 190, 150, 0.22),
+      inset 2px 3px 8px rgba(255, 255, 255, 1);
+  }
+
+  .clay-inset {
+    background: #FFF3E7;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow:
+      inset 4px 4px 9px rgba(220, 175, 135, 0.28),
+      inset -4px -4px 9px rgba(255, 255, 255, 0.9);
+  }
+
+  .clay-btn-orange {
+    background: linear-gradient(145deg, #FF9942 0%, #FC8019 60%, #E96D07 100%);
+    color: #ffffff;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 225, 195, 0.5);
+    box-shadow:
+      0 10px 22px rgba(252, 128, 25, 0.34),
+      inset -3px -4px 8px rgba(182, 75, 0, 0.30),
+      inset 3px 4px 8px rgba(255, 220, 182, 0.45);
+    transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+  }
+  .clay-btn-orange:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
+  .clay-btn-orange:active:not(:disabled) {
+    transform: translateY(1px) scale(0.97);
+    box-shadow:
+      0 4px 10px rgba(252, 128, 25, 0.28),
+      inset 3px 4px 8px rgba(182, 75, 0, 0.34);
+  }
+
+  .clay-btn-dark {
+    background: linear-gradient(145deg, #3A4058 0%, #282C3F 100%);
+    color: #ffffff;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 8px 18px rgba(40, 44, 63, 0.24),
+      inset -3px -4px 8px rgba(16, 18, 28, 0.4),
+      inset 3px 4px 8px rgba(255, 255, 255, 0.16);
+    transition: transform 150ms ease, filter 150ms ease;
+  }
+  .clay-btn-dark:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .clay-btn-dark:active:not(:disabled) {
+    transform: translateY(1px) scale(0.97);
+  }
+
+  .clay-btn-mint {
+    background: linear-gradient(145deg, #24C488 0%, #1BA672 100%);
+    color: #ffffff;
+    border-radius: 9999px;
+    border: 1px solid rgba(215, 255, 238, 0.45);
+    box-shadow:
+      0 8px 18px rgba(27, 166, 114, 0.28),
+      inset -3px -4px 7px rgba(14, 110, 74, 0.28),
+      inset 3px 4px 7px rgba(200, 255, 232, 0.4);
+    transition: transform 150ms ease, filter 150ms ease;
+  }
+  .clay-btn-mint:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
+
+  .clay-chip {
+    background: linear-gradient(145deg, #FFFFFF 0%, #FFF4E8 100%);
+    border-radius: 9999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      5px 6px 14px rgba(217, 134, 67, 0.13),
+      inset -2px -3px 6px rgba(235, 190, 150, 0.2),
+      inset 2px 3px 6px rgba(255, 255, 255, 0.96);
+    transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+  }
+  .clay-chip:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      7px 9px 18px rgba(252, 128, 25, 0.18),
+      inset -2px -3px 6px rgba(235, 190, 150, 0.22),
+      inset 2px 3px 6px rgba(255, 255, 255, 1);
+  }
+  .clay-chip:active {
+    transform: scale(0.97);
+  }
+
+  .clay-photo {
+    border-radius: 22px;
+    border: 3px solid #FFFFFF;
+    box-shadow:
+      0 10px 22px rgba(217, 134, 67, 0.18),
+      0 3px 8px rgba(40, 44, 63, 0.08);
   }
 }
 
@@ -22,11 +198,11 @@
   background: transparent;
 }
 .soft-scroll::-webkit-scrollbar-thumb {
-  background: rgba(17, 17, 17, 0.14);
+  background: rgba(252, 128, 25, 0.25);
   border-radius: 9999px;
 }
 .soft-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(17, 17, 17, 0.28);
+  background: rgba(252, 128, 25, 0.45);
 }
 
 /* Authentic Indian FSSAI veg/nonveg dot badges */
@@ -36,8 +212,9 @@
   justify-content: center;
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: 4px;
   border-width: 1.5px;
+  background: #fff;
   flex-shrink: 0;
 }
 .diet-mark::after {
@@ -46,12 +223,12 @@
   height: 6px;
   border-radius: 9999px;
 }
-.diet-veg { border-color: #15803d; }
-.diet-veg::after { background-color: #15803d; }
-.diet-egg { border-color: #b45309; }
-.diet-egg::after { background-color: #b45309; }
-.diet-nonveg { border-color: #b91c1c; }
-.diet-nonveg::after { background-color: #b91c1c; }
+.diet-veg { border-color: #1BA672; }
+.diet-veg::after { background-color: #1BA672; }
+.diet-egg { border-color: #D97706; }
+.diet-egg::after { background-color: #D97706; }
+.diet-nonveg { border-color: #E23744; }
+.diet-nonveg::after { background-color: #E23744; }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

@@ -69,135 +69,142 @@ export function AuthPage({ onAuthenticated }: Props) {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-white">
-      {/* Left: Clear Problem + Solution + Highlighted Live Chat Box Preview */}
-      <div className="lg:col-span-7 relative min-h-[520px] lg:min-h-screen overflow-hidden bg-[#0E0E10]">
-        <img
-          src="/images/dishes/hyderabadi_chicken_biryani.jpg"
-          alt="Hyderabadi Dum Biryani"
-          className="absolute inset-0 w-full h-full object-cover opacity-35"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/75 to-black/65" />
-
-        <div className="relative z-10 h-full p-8 sm:p-12 flex flex-col justify-between text-white gap-8">
-          <div className="flex items-center justify-between gap-4">
-            <div className="text-2xl font-extrabold tracking-tight">
-              twiggy<span className="text-orange-500">.</span>
+    <div className="min-h-screen flex items-center justify-center p-4 sm:p-8">
+      <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Left: Warm Swiggy Orange Clay Showcase */}
+        <section className="lg:col-span-7 clay-card p-6 sm:p-10 flex flex-col justify-between gap-7 relative overflow-hidden">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-10 h-10 rounded-2xl clay-btn-orange flex items-center justify-center text-lg font-extrabold">
+                t
+              </span>
+              <span className="text-2xl font-extrabold tracking-tight text-ink">
+                twiggy<span className="text-swiggy-500">.</span>
+              </span>
             </div>
-            <span className="rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-medium text-white/85">
-              India AI Open · Round 2 · MCP v2
+            <span className="clay-chip px-3.5 py-1.5 text-[11px] font-bold text-swiggy-700">
+              India AI Open · Remote MCP
             </span>
           </div>
 
-          <div className="max-w-xl space-y-6">
+          <div className="space-y-5">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-orange-400">
-                <Sparkles className="w-3.5 h-3.5" />
-                Problem → Solution
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-swiggy-50 border border-swiggy-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-swiggy-600">
+                <Sparkles className="w-3.5 h-3.5" /> Problem → Solution
               </div>
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.08]">
-                Order food from any AI assistant — <span className="text-orange-400">safely, over MCP.</span>
+              <h1 className="font-serif text-4xl sm:text-[50px] font-medium tracking-[-0.02em] leading-[1.06] text-ink">
+                Order food from any AI — <span className="text-swiggy-500">safely, over MCP.</span>
               </h1>
-              <p className="text-sm sm:text-base text-white/75 leading-relaxed">
-                <strong className="text-white">Problem:</strong> Ordering food through AI risks allergen leaks, broken diets, skipped confirmations, and prompt injections hidden in restaurant text.
-                <br />
-                <strong className="text-white">Solution:</strong> Twiggy exposes its live commerce backend as a remote <code className="font-mono text-orange-300 text-xs">/mcp</code> server where every safety rule is enforced in Python code — not just prompts.
+              <p className="text-sm sm:text-[15px] text-muted leading-relaxed max-w-xl">
+                <strong className="text-ink">Problem:</strong> AI food agents risk allergen leaks, diet errors, skipped confirmations, and prompt injections hidden in menu text.{' '}
+                <strong className="text-ink">Solution:</strong> Twiggy exposes a real <code className="font-mono text-xs bg-swiggy-50 px-1.5 py-0.5 rounded-lg text-swiggy-700">/mcp</code> server where every rule is enforced in Python code.
               </p>
             </div>
 
-            {/* HIGHLIGHTED Interactive Chat Box Right on Entry */}
+            {/* Appetizing Clay Photo Collage */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="clay-photo aspect-[16/11] overflow-hidden">
+                <img src="/images/dishes/masala_dosa.jpg" alt="Masala Dosa" className="w-full h-full object-cover" />
+              </div>
+              <div className="clay-photo aspect-[16/11] overflow-hidden">
+                <img src="/images/dishes/hyderabadi_chicken_biryani.jpg" alt="Hyderabadi Biryani" className="w-full h-full object-cover" />
+              </div>
+              <div className="clay-photo aspect-[16/11] overflow-hidden">
+                <img src="/images/dishes/paneer_butter_masala.jpg" alt="Paneer Butter Masala" className="w-full h-full object-cover" />
+              </div>
+            </div>
+
+            {/* Highlighted Live Chat Box */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 quickLogin('demo@twiggy.ai', 'Demo@1234', demoPrompt.trim() || 'order something spicy under 300 that arrives in 30 mins, no peanuts, I am veg');
               }}
-              className="rounded-2xl bg-white p-2 pl-4 flex items-center gap-2 shadow-[0_0_0_4px_rgba(249,115,22,0.35),0_20px_50px_rgba(0,0,0,0.45)]"
+              className="clay-inset rounded-full p-2 pl-5 flex items-center gap-2 focus-within:ring-2 focus-within:ring-swiggy-400/70 transition"
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full bg-mint-500 animate-pulse shrink-0" />
               <input
                 value={demoPrompt}
                 onChange={(e) => setDemoPrompt(e.target.value)}
                 placeholder='Ask Genie: "spicy veg under ₹300 in 30 mins, no peanuts"'
-                className="flex-1 bg-transparent text-sm text-[#111] placeholder:text-neutral-400 outline-none min-w-0 py-2"
+                className="flex-1 bg-transparent text-sm font-medium text-ink placeholder:text-muted/70 outline-none min-w-0 py-1.5"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 text-xs font-bold transition shrink-0 flex items-center gap-1.5"
+                className="clay-btn-orange px-5 py-2.5 text-xs font-extrabold shrink-0 flex items-center gap-1.5"
               >
                 Try Live <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </form>
 
-            {/* 3-Piece Architecture Pills (Matches AccioJob Brief!) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div className="rounded-xl bg-white/10 border border-white/15 p-3 backdrop-blur-sm">
-                <Database className="w-4 h-4 text-orange-400 mb-1.5" />
-                <div className="font-bold">1. Commerce API</div>
-                <div className="text-white/65 text-[11px]">{meta?.stats.restaurants ?? 120} kitchens · {meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes</div>
+            {/* 3 Plush Clay Architecture Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="clay-card-peach p-4 space-y-1">
+                <Database className="w-4 h-4 text-swiggy-600" />
+                <div className="font-extrabold text-ink">1. Commerce API</div>
+                <div className="text-muted text-[11px]">{meta?.stats.restaurants ?? 120} kitchens · {meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes</div>
               </div>
-              <div className="rounded-xl bg-white/10 border border-white/15 p-3 backdrop-blur-sm">
-                <Terminal className="w-4 h-4 text-emerald-400 mb-1.5" />
-                <div className="font-bold">2. Remote /mcp</div>
-                <div className="text-white/65 text-[11px]">8 typed tools · Bearer auth</div>
+              <div className="clay-card-mint p-4 space-y-1">
+                <Terminal className="w-4 h-4 text-mint-600" />
+                <div className="font-extrabold text-ink">2. Remote /mcp</div>
+                <div className="text-muted text-[11px]">8 typed tools · Live right-side trace</div>
               </div>
-              <div className="rounded-xl bg-white/10 border border-white/15 p-3 backdrop-blur-sm">
-                <ShieldCheck className="w-4 h-4 text-sky-400 mb-1.5" />
-                <div className="font-bold">3. Genie Agent</div>
-                <div className="text-white/65 text-[11px]">Guardrails in code · {meta?.stats.flagged_injections ?? 8} injections blocked</div>
+              <div className="clay-card-sm p-4 space-y-1">
+                <ShieldCheck className="w-4 h-4 text-swiggy-600" />
+                <div className="font-extrabold text-ink">3. Code Guardrails</div>
+                <div className="text-muted text-[11px]">{meta?.stats.flagged_injections ?? 8} injections blocked</div>
               </div>
             </div>
           </div>
 
-          <div className="text-xs text-white/50">
-            {meta ? `${meta.cities.join(' · ')}` : 'Bengaluru · Mumbai · Delhi · Hyderabad · Chennai · Pune'}
+          <div className="text-xs font-medium text-muted">
+            {meta ? meta.cities.join(' · ') : 'Bengaluru · Mumbai · Delhi · Hyderabad · Chennai · Pune'}
           </div>
-        </div>
-      </div>
+        </section>
 
-      {/* Right: Clean Sign-In / Sign-Up Form */}
-      <div className="lg:col-span-5 flex items-center justify-center p-8 sm:p-14">
-        <div className="w-full max-w-sm space-y-6">
+        {/* Right: Plush Clay Sign-In Card */}
+        <section className="lg:col-span-5 clay-card p-7 sm:p-9 flex flex-col justify-center space-y-6">
           <div>
-            <h2 className="text-3xl font-bold tracking-[-0.03em] text-[#111]">
-              {mode === 'login' ? 'Sign in' : 'Join Twiggy'}
+            <h2 className="font-serif text-3xl font-medium tracking-tight text-ink">
+              {mode === 'login' ? 'Welcome back' : 'Join Twiggy'}
             </h2>
-            <p className="text-sm text-neutral-500 mt-1">
-              {mode === 'login' ? 'Jump straight in with a demo account or email.' : 'Set your food preferences once.'}
+            <p className="text-sm text-muted mt-1">
+              {mode === 'login' ? 'Jump in with 1-click demo login or your email.' : 'Set your diet, allergies & budget once.'}
             </p>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <button
               type="button"
               disabled={busy}
               onClick={() => quickLogin('demo@twiggy.ai', 'Demo@1234')}
-              className="w-full rounded-2xl bg-[#F6F6F4] hover:bg-neutral-200/70 px-4 py-3.5 flex items-center justify-between transition"
+              className="w-full clay-card-peach px-4 py-3.5 flex items-center justify-between hover:-translate-y-0.5 transition text-left"
             >
-              <div className="text-left">
-                <div className="text-sm font-bold text-[#111]">Continue as Aarav (Demo)</div>
-                <div className="text-xs text-neutral-500">demo@twiggy.ai · Vegetarian · Bengaluru · ₹500</div>
+              <div>
+                <div className="text-sm font-extrabold text-ink">Continue as Aarav (Demo)</div>
+                <div className="text-xs text-muted">Vegetarian · No peanuts · Bengaluru · ₹500</div>
               </div>
-              <ArrowRight className="w-4 h-4 text-neutral-500" />
+              <ArrowRight className="w-4 h-4 text-swiggy-600 shrink-0" />
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() => quickLogin('jain@twiggy.ai', 'Jain@1234')}
-              className="w-full rounded-2xl bg-[#F6F6F4] hover:bg-neutral-200/70 px-4 py-3.5 flex items-center justify-between transition"
+              className="w-full clay-card-mint px-4 py-3.5 flex items-center justify-between hover:-translate-y-0.5 transition text-left"
             >
-              <div className="text-left">
-                <div className="text-sm font-bold text-[#111]">Continue as Diya (Demo)</div>
-                <div className="text-xs text-neutral-500">jain@twiggy.ai · Jain · Mumbai · ₹600</div>
+              <div>
+                <div className="text-sm font-extrabold text-ink">Continue as Diya (Demo)</div>
+                <div className="text-xs text-muted">Jain · No gluten · Mumbai · ₹600</div>
               </div>
-              <ArrowRight className="w-4 h-4 text-neutral-500" />
+              <ArrowRight className="w-4 h-4 text-mint-600 shrink-0" />
             </button>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-neutral-400">
-            <div className="h-px flex-1 bg-neutral-200" />
+          <div className="flex items-center gap-3 text-xs font-medium text-muted">
+            <div className="h-px flex-1 bg-line" />
             <span>or email</span>
-            <div className="h-px flex-1 bg-neutral-200" />
+            <div className="h-px flex-1 bg-line" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3 text-sm">
@@ -207,7 +214,7 @@ export function AuthPage({ onAuthenticated }: Props) {
                 placeholder="Full name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl bg-[#F6F6F4] px-4 py-3 outline-none focus:bg-white focus:ring-2 focus:ring-ink/15 transition"
+                className="w-full clay-inset px-4 py-3 outline-none focus:ring-2 focus:ring-swiggy-400/60"
               />
             )}
             <input
@@ -216,7 +223,7 @@ export function AuthPage({ onAuthenticated }: Props) {
               placeholder="Email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl bg-[#F6F6F4] px-4 py-3 outline-none focus:bg-white focus:ring-2 focus:ring-ink/15 transition"
+              className="w-full clay-inset px-4 py-3 outline-none focus:ring-2 focus:ring-swiggy-400/60"
             />
             <input
               type="password"
@@ -224,44 +231,44 @@ export function AuthPage({ onAuthenticated }: Props) {
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl bg-[#F6F6F4] px-4 py-3 outline-none focus:bg-white focus:ring-2 focus:ring-ink/15 transition"
+              className="w-full clay-inset px-4 py-3 outline-none focus:ring-2 focus:ring-swiggy-400/60"
             />
             {mode === 'signup' && (
               <div className="grid grid-cols-2 gap-2.5">
-                <select value={diet} onChange={(e) => setDiet(e.target.value)} className="rounded-xl bg-[#F6F6F4] px-3 py-2.5 text-xs outline-none">
+                <select value={diet} onChange={(e) => setDiet(e.target.value)} className="clay-inset px-3 py-2.5 text-xs outline-none">
                   <option value="veg">Vegetarian</option>
                   <option value="jain">Jain</option>
                   <option value="eggetarian">Eggetarian</option>
                   <option value="nonveg">Non-Veg</option>
                 </select>
-                <select value={city} onChange={(e) => setCity(e.target.value)} className="rounded-xl bg-[#F6F6F4] px-3 py-2.5 text-xs outline-none">
+                <select value={city} onChange={(e) => setCity(e.target.value)} className="clay-inset px-3 py-2.5 text-xs outline-none">
                   {(meta?.cities || [city]).map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
-                <input placeholder="Allergies (peanut, soy)" value={allergens} onChange={(e) => setAllergens(e.target.value)} className="rounded-xl bg-[#F6F6F4] px-3 py-2.5 text-xs outline-none" />
-                <input type="number" min={50} placeholder="Budget ₹" value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="rounded-xl bg-[#F6F6F4] px-3 py-2.5 text-xs outline-none" />
+                <input placeholder="Allergies (peanut, soy)" value={allergens} onChange={(e) => setAllergens(e.target.value)} className="clay-inset px-3 py-2.5 text-xs outline-none" />
+                <input type="number" min={50} placeholder="Budget ₹" value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="clay-inset px-3 py-2.5 text-xs outline-none" />
               </div>
             )}
-            {err && <div className="text-xs text-rose-700 font-medium">{err}</div>}
+            {err && <div className="text-xs text-rose-600 font-semibold">{err}</div>}
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-full bg-[#111] py-3.5 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-60 transition"
+              className="w-full clay-btn-orange py-3.5 text-sm font-extrabold disabled:opacity-60"
             >
               {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
           </form>
 
-          <p className="text-center text-xs text-neutral-500">
+          <p className="text-center text-xs text-muted">
             {mode === 'login' ? 'New to Twiggy?' : 'Already have an account?'}{' '}
             <button
               type="button"
               onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(''); }}
-              className="font-semibold text-[#111] underline underline-offset-4"
+              className="font-bold text-swiggy-600 underline underline-offset-4"
             >
               {mode === 'login' ? 'Create account' : 'Sign in'}
             </button>
           </p>
-        </div>
+        </section>
       </div>
     </div>
   );

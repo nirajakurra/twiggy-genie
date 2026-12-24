@@ -3,18 +3,21 @@ import {
   Activity,
   AlertTriangle,
   ArrowUp,
+  Check,
   CheckCircle2,
   Clock,
   CloudSun,
+  Code2,
+  Copy,
   LogOut,
   Mic,
   MicOff,
   Minus,
   Plus,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Star,
+  Terminal,
   Trash2,
   Volume2,
   VolumeX,
@@ -43,10 +46,16 @@ import type {
 
 type Tab = 'genie' | 'explore' | 'smart' | 'orders' | 'safety';
 
-function parseGroupCode(): string | null {
-  const m = window.location.hash.match(/^#group\/([A-Za-z0-9-]+)$/i);
-  return m ? m[1].toUpperCase() : null;
-}
+const MCP_TOOLS = [
+  'search_restaurants',
+  'get_menu',
+  'add_to_cart',
+  'view_cart',
+  'preview_order',
+  'place_order',
+  'track_order',
+  'cancel_order',
+] as const;
 
 function parseHashTab(): Tab {
   const h = window.location.hash.replace('#', '').toLowerCase();
@@ -57,11 +66,16 @@ function parseHashTab(): Tab {
   return 'genie';
 }
 
+function parseGroupCode(): string | null {
+  const m = window.location.hash.match(/^#group\/([A-Za-z0-9-]+)$/i);
+  return m ? m[1].toUpperCase() : null;
+}
+
 function renderReply(text: string) {
   return text.split('\n').map((rawLine, i) => {
     const trimmed = rawLine.trim();
     if (!trimmed) return <div key={i} className="h-1.5" />;
-    if (/^-{3,}$/.test(trimmed)) return <hr key={i} className="my-2 border-neutral-200" />;
+    if (/^-{3,}$/.test(trimmed)) return <hr key={i} className="my-2.5 border-line" />;
     const isH = trimmed.startsWith('### ') || trimmed.startsWith('## ');
     const isSubBullet = rawLine.startsWith('  *') || rawLine.startsWith('  -');
     const clean = trimmed.replace(/^#{2,3}\s*/, '').replace(/^[-*]\s+/, '• ');
@@ -69,12 +83,12 @@ function renderReply(text: string) {
     return (
       <p
         key={i}
-        className={`${isH ? 'font-bold text-ink mt-2' : 'text-sm leading-relaxed text-neutral-800'} ${isSubBullet ? 'pl-4 text-xs text-neutral-600' : ''}`}
+        className={`${isH ? 'font-bold text-ink mt-2 text-[15px]' : 'text-[14.5px] leading-[1.65] text-ink/90'} ${isSubBullet ? 'pl-4 text-[13px] text-muted' : ''}`}
       >
         {tokens.map((t, j) => {
-          if (t.startsWith('**') && t.endsWith('**')) return <strong key={j} className="font-semibold text-ink">{t.slice(2, -2)}</strong>;
-          if (t.startsWith('*') && t.endsWith('*')) return <em key={j} className="italic text-neutral-600">{t.slice(1, -1)}</em>;
-          if (t.startsWith('`') && t.endsWith('`')) return <code key={j} className="font-mono text-[11px] bg-neutral-100 px-1.5 py-0.5 rounded text-orange-700">{t.slice(1, -1)}</code>;
+          if (t.startsWith('**') && t.endsWith('**')) return <strong key={j} className="font-bold text-ink">{t.slice(2, -2)}</strong>;
+          if (t.startsWith('*') && t.endsWith('*')) return <em key={j} className="italic text-muted">{t.slice(1, -1)}</em>;
+          if (t.startsWith('`') && t.endsWith('`')) return <code key={j} className="font-mono text-[11.5px] bg-swiggy-50 border border-swiggy-100 px-1.5 py-0.5 rounded-lg text-swiggy-700">{t.slice(1, -1)}</code>;
           return <span key={j}>{t}</span>;
         })}
       </p>
@@ -104,6 +118,8 @@ export default function App() {
     suggestions: [],
   });
   const [liveTrace, setLiveTrace] = useState<ToolTraceItem[]>([]);
+  const [showMcpSnippet, setShowMcpSnippet] = useState(false);
+  const [copiedMcp, setCopiedMcp] = useState(false);
 
   const [bagOpen, setBagOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -199,7 +215,7 @@ export default function App() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, sending]);
 
-  // Live SSE order status push (both Orders view & active Genie chat — G3!)
+  // Live SSE order status push (G3)
   useEffect(() => {
     if (!user) return;
     const active = orders.find((o) => !['DELIVERED', 'CANCELLED'].includes(o.status));
@@ -235,7 +251,7 @@ export default function App() {
     const stepTools: ToolTraceItem[] = [];
     await streamChat(text, conversationId, {
       onMeta: (m) => setConversationId(m.conversation_id),
-      onToolCall: (tc) => setLiveTrace((prev) => [{ tool: tc.tool, args: tc.args }, ...prev].slice(0, 20)),
+      onToolCall: (tc) => setLiveTrace((prev) => [{ tool: tc.tool, args: tc.args }, ...prev].slice(0, 24)),
       onToolResult: (tr) => {
         stepTools.push(tr);
         setLiveTrace((prev) => {
@@ -245,7 +261,7 @@ export default function App() {
             copy[i] = tr;
             return copy;
           }
-          return [tr, ...prev].slice(0, 20);
+          return [tr, ...prev].slice(0, 24);
         });
         setMessages((prev) => prev.map((m) => (m.id === aId ? { ...m, tool_calls: [...stepTools] } : m)));
       },
@@ -331,27 +347,59 @@ export default function App() {
     }
   };
 
+  const mcpSnippet = JSON.stringify(
+    {
+      mcpServers: {
+        'twiggy-genie': {
+          url: `${window.location.origin}/mcp`,
+          headers: {
+            Authorization: `Bearer ${getStoredToken()?.slice(0, 12) || 'twg_...'}...`,
+          },
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const copyMcpConfig = async () => {
+    try {
+      await navigator.clipboard.writeText(mcpSnippet);
+      setCopiedMcp(true);
+      setTimeout(() => setCopiedMcp(false), 1800);
+    } catch {}
+  };
+
   if (booting) {
-    return <div className="min-h-screen bg-white flex items-center justify-center text-sm text-neutral-400">Loading…</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="clay-card px-8 py-6 text-sm font-semibold text-muted flex items-center gap-3">
+          <span className="w-3 h-3 rounded-full bg-swiggy-500 animate-ping" />
+          Warming up Twiggy Genie…
+        </div>
+      </div>
+    );
   }
 
   if (!user && groupCode) {
     return (
-      <div className="min-h-screen bg-[#F8F8F6] text-[#111] flex flex-col">
-        <header className="sticky top-0 z-30 h-[68px] bg-white border-b border-neutral-100 px-5 sm:px-8 flex items-center justify-between">
-          <button onClick={() => { setGroupCode(null); window.location.hash = ''; }} className="text-xl font-extrabold tracking-[-0.03em] text-[#111]">
-            twiggy<span className="text-orange-500">.</span>
-          </button>
-          <button onClick={() => { setGroupCode(null); }} className="rounded-full bg-[#111] text-white px-4 py-2 text-xs font-bold">
-            Sign in
-          </button>
-        </header>
+      <div className="min-h-screen flex flex-col">
+        <div className="sticky top-0 z-30 px-4 sm:px-6 pt-3">
+          <header className="clay-nav max-w-6xl mx-auto h-[62px] px-5 sm:px-6 flex items-center justify-between">
+            <button onClick={() => { setGroupCode(null); window.location.hash = ''; }} className="text-xl font-extrabold tracking-tight text-swiggy-500">
+              twiggy<span className="text-ink">.</span>
+            </button>
+            <button onClick={() => setGroupCode(null)} className="clay-btn-orange px-5 py-2 text-xs font-bold">
+              Sign in
+            </button>
+          </header>
+        </div>
         <GroupOrderView
           code={groupCode}
           user={null}
           onBack={() => { setGroupCode(null); window.location.hash = ''; }}
           onCheckedOut={() => {}}
-          onRequireAuth={() => { setGroupCode(null); }}
+          onRequireAuth={() => setGroupCode(null)}
         />
       </div>
     );
@@ -384,93 +432,110 @@ export default function App() {
   const activeOrders = orders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status));
   const latestActiveOrder = activeOrders[0];
   const cartPrimaryDish = cart?.items?.[0];
+  const calledToolNames = new Set(liveTrace.map((t) => t.tool));
 
   return (
-    <div className="min-h-screen bg-white text-[#111] flex flex-col">
-      {/* ===== CLEAN TOP NAV ===== */}
-      <header className="sticky top-0 z-30 h-[68px] bg-white/95 backdrop-blur border-b border-neutral-100 px-5 sm:px-8 flex items-center justify-between gap-4">
-        <button onClick={() => navigate('genie')} className="text-xl font-extrabold tracking-[-0.03em] text-[#111] shrink-0">
-          twiggy<span className="text-orange-500">.</span>
-        </button>
-
-        <nav className="flex items-center gap-6 sm:gap-8 text-sm font-medium h-full">
-          {[
-            { id: 'genie' as Tab, label: 'Genie' },
-            { id: 'explore' as Tab, label: 'Explore' },
-            { id: 'smart' as Tab, label: 'Smart Pick' },
-            { id: 'orders' as Tab, label: activeOrders.length > 0 ? `Orders (${activeOrders.length})` : 'Orders' },
-            { id: 'safety' as Tab, label: 'Safety' },
-          ].map(({ id, label }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                onClick={() => navigate(id)}
-                className={`h-full flex items-center border-b-2 transition whitespace-nowrap ${
-                  active ? 'border-[#111] text-[#111] font-semibold' : 'border-transparent text-neutral-500 hover:text-[#111]'
-                } ${id === 'safety' || id === 'orders' ? 'hidden md:flex' : ''}`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={() => setBagOpen(true)}
-            className="flex items-center gap-2 rounded-full bg-[#111] text-white px-4 py-2 text-xs font-bold hover:bg-neutral-800 transition"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>{cart && cart.item_count > 0 ? `₹${cart.total}` : 'Bag'}</span>
+    <div className="min-h-screen flex flex-col pb-10">
+      {/* ===== FLOATING SWIGGY CLAY DOCK ===== */}
+      <div className="sticky top-0 z-30 px-4 sm:px-6 pt-3 pb-2">
+        <header className="clay-nav max-w-[1440px] mx-auto h-[64px] px-4 sm:px-6 flex items-center justify-between gap-3">
+          <button onClick={() => navigate('genie')} className="flex items-center gap-2 shrink-0 group">
+            <span className="w-9 h-9 rounded-2xl clay-btn-orange flex items-center justify-center text-base font-extrabold shadow-md">
+              t
+            </span>
+            <span className="text-xl font-extrabold tracking-[-0.03em] text-ink">
+              twiggy<span className="text-swiggy-500">.</span>
+            </span>
           </button>
 
-          <div className="relative">
-            <button
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="User menu"
-              className="w-9 h-9 rounded-full bg-[#F2F2F0] text-xs font-bold text-[#111] flex items-center justify-center hover:bg-neutral-200 transition"
-            >
-              {firstName[0]?.toUpperCase()}
-            </button>
-            {menuOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white shadow-2xl border border-neutral-100 p-2 text-xs z-50">
-                <div className="px-3 py-2 border-b border-neutral-100 mb-1">
-                  <div className="font-bold text-[#111]">{user.name}</div>
-                  <div className="text-neutral-500 capitalize">
-                    {user.diet} · {user.city} · ₹{user.budget}
-                  </div>
-                </div>
-                <button onClick={() => { setMenuOpen(false); setShowProfile(true); }} className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#F6F6F4] font-medium">
-                  Preferences &amp; address
-                </button>
-                <button onClick={() => { setMenuOpen(false); navigate('orders'); }} className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#F6F6F4] font-medium md:hidden">
-                  Orders
-                </button>
-                <button onClick={() => { setMenuOpen(false); navigate('safety'); }} className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#F6F6F4] font-medium md:hidden">
-                  Safety center
-                </button>
+          <nav className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] font-bold">
+            {[
+              { id: 'genie' as Tab, label: 'Genie' },
+              { id: 'explore' as Tab, label: 'Explore' },
+              { id: 'smart' as Tab, label: 'Smart Pick' },
+              { id: 'orders' as Tab, label: activeOrders.length > 0 ? `Orders (${activeOrders.length})` : 'Orders' },
+              { id: 'safety' as Tab, label: 'Safety' },
+            ].map(({ id, label }) => {
+              const active = tab === id && !groupCode;
+              return (
                 <button
-                  onClick={async () => {
-                    await api.logout();
-                    setStoredToken(null);
-                    setUser(null);
-                    setMenuOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-rose-50 text-rose-700 font-medium flex items-center gap-2 mt-1 border-t border-neutral-100 pt-2"
+                  key={id}
+                  onClick={() => navigate(id)}
+                  className={`px-3.5 sm:px-4 py-2 rounded-full transition whitespace-nowrap ${
+                    active
+                      ? 'clay-btn-orange'
+                      : 'text-muted hover:text-ink hover:bg-swiggy-50/80'
+                  } ${id === 'safety' || id === 'orders' ? 'hidden md:inline-flex' : 'inline-flex'}`}
                 >
-                  <LogOut className="w-3.5 h-3.5" /> Sign out
+                  {label}
                 </button>
-              </div>
-            )}
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              onClick={() => setBagOpen(true)}
+              className="clay-btn-dark px-4 py-2 text-xs font-bold flex items-center gap-2"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-swiggy-400" />
+              <span>{cart && cart.item_count > 0 ? `₹${cart.total}` : 'Bag'}</span>
+              {cart && cart.item_count > 0 && (
+                <span className="rounded-full bg-swiggy-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 leading-none">
+                  {cart.item_count}
+                </span>
+              )}
+            </button>
+
+            <div className="relative">
+              <button
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="User menu"
+                className="clay-chip w-10 h-10 text-sm font-extrabold text-swiggy-600 flex items-center justify-center"
+              >
+                {firstName[0]?.toUpperCase()}
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 mt-3 w-64 clay-card p-2.5 text-xs z-50">
+                  <div className="px-3 py-2.5 rounded-2xl clay-inset mb-2">
+                    <div className="font-extrabold text-ink text-sm">{user.name}</div>
+                    <div className="text-muted capitalize mt-0.5">
+                      {user.diet} · {user.city} · ₹{user.budget}
+                    </div>
+                  </div>
+                  <button onClick={() => { setMenuOpen(false); setShowProfile(true); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink">
+                    Preferences &amp; address
+                  </button>
+                  <button onClick={() => { setMenuOpen(false); navigate('orders'); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink md:hidden">
+                    Orders
+                  </button>
+                  <button onClick={() => { setMenuOpen(false); navigate('safety'); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink md:hidden">
+                    Safety center
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await api.logout();
+                      setStoredToken(null);
+                      setUser(null);
+                      setMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-rose-50 text-rose-600 font-bold flex items-center gap-2 mt-1"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      </div>
 
       {notice && (
-        <div className="bg-[#111] text-white px-4 py-2 text-center text-xs font-medium flex items-center justify-center gap-3">
-          <span>{notice}</span>
-          <button onClick={() => setNotice('')} aria-label="Dismiss message"><X className="w-3.5 h-3.5 opacity-70 hover:opacity-100" /></button>
+        <div className="px-4 pt-1 max-w-2xl mx-auto w-full">
+          <div className="clay-btn-dark px-5 py-2.5 text-center text-xs font-semibold flex items-center justify-center gap-3">
+            <span>{notice}</span>
+            <button onClick={() => setNotice('')} aria-label="Dismiss message"><X className="w-3.5 h-3.5 opacity-80 hover:opacity-100" /></button>
+          </div>
         </div>
       )}
 
@@ -487,9 +552,9 @@ export default function App() {
             navigate('explore');
             setBagOpen(true);
             if (skipped.length > 0) {
-              setNotice(`Loaded safe items into bag. Guardrails skipped: ${skipped.join(', ')}`);
+              setNotice(`Loaded safe items. Guardrails skipped: ${skipped.join(', ')}`);
             } else {
-              setNotice('Group order loaded into your bag! Review & preview to place order.');
+              setNotice('Group order loaded into your bag! Preview to place order.');
             }
           }}
         />
@@ -514,296 +579,407 @@ export default function App() {
         <OrdersView orders={orders} onOrdersUpdated={setOrders} onStartOrdering={() => navigate('genie')} />
       ) : tab === 'safety' ? (
         <SecurityView />
-      ) : messages.length === 0 ? (
-        /* ===== GENIE HOME: CLEAR PROBLEM/SOLUTION + HIGHLIGHTED CHAT BOX + POPULAR GRID ===== */
-        <main className="flex-1">
-          <section className="relative h-[460px] sm:h-[490px] overflow-hidden bg-[#0F0F11]">
-            <img
-              src="/images/dishes/masala_dosa.jpg"
-              alt="Crispy Masala Dosa"
-              className="absolute inset-0 w-full h-full object-cover opacity-55"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/45" />
-
-            <div className="relative z-10 h-full max-w-4xl mx-auto px-5 sm:px-8 flex flex-col justify-center items-center text-center text-white space-y-5">
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur border border-white/20 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-orange-200">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Twiggy MCP Agent · {suggestions.time_slot} in {user.city}
-                </div>
-                {suggestions.weather && (
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur border border-white/20 px-3.5 py-1 text-[11px] font-semibold text-white/95">
-                    <CloudSun className="w-3.5 h-3.5 text-amber-300" />
-                    {Math.round(suggestions.weather.temp_c)}°C · {suggestions.weather.condition}
+      ) : (
+        /* ===== GENIE: CLAUDE-STYLE CHAT (LEFT) + ALWAYS-VISIBLE MCP CALLING & LIVE BAG (RIGHT) ===== */
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-3 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* ===== LEFT: Calm Claude-Style Chat Card ===== */}
+            <section className="lg:col-span-7 xl:col-span-8 clay-card flex flex-col min-h-[610px] max-h-[calc(100vh-120px)] overflow-hidden">
+              {/* Calm chat header */}
+              <div className="px-6 py-4 flex items-center justify-between gap-3 border-b border-line/70">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-2xl clay-btn-orange flex items-center justify-center shrink-0">
+                    <Sparkles className="w-4 h-4" />
                   </div>
-                )}
-              </div>
-
-              <h1 className="text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.05]">
-                What sounds good, {firstName}?
-              </h1>
-
-              <p className="text-sm sm:text-base text-white/80 max-w-2xl leading-relaxed">
-                Order from any AI over remote <code className="font-mono text-orange-300 text-xs">/mcp</code> — allergens, diets, closed kitchens, budgets &amp; prompt injections enforced in code.
-              </p>
-
-              {/* HIGHLIGHTED, UNMISTAKABLE AI CHAT BOX */}
-              <form
-                onSubmit={(e) => { e.preventDefault(); sendMessage(); }}
-                className="w-full max-w-2xl rounded-full bg-white text-[#111] shadow-[0_0_0_5px_rgba(249,115,22,0.40),0_25px_55px_rgba(0,0,0,0.5)] p-2 pl-5 flex items-center gap-2"
-              >
-                <Sparkles className="w-5 h-5 text-orange-500 shrink-0" />
-                <input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder='Ask Genie: "spicy veg under ₹300 in 30 mins" or "kuch teekha"'
-                  className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-neutral-400 min-w-0 py-1"
-                />
-                <button
-                  type="button"
-                  onClick={toggleVoice}
-                  aria-label="Speak your order"
-                  className={`p-2.5 rounded-full transition shrink-0 ${
-                    listening ? 'bg-rose-600 text-white animate-pulse' : 'text-neutral-500 hover:bg-neutral-100'
-                  }`}
-                >
-                  {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                </button>
-                <button
-                  type="submit"
-                  disabled={!input.trim() || sending}
-                  className="rounded-full bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 text-xs font-bold transition disabled:opacity-50 shrink-0 shadow-sm"
-                >
-                  Ask Genie
-                </button>
-              </form>
-
-              <div className="flex flex-wrap justify-center gap-2 text-xs">
-                {suggestions.suggestions.slice(0, 3).map((s, i) => (
-                  <button
-                    key={i}
-                    onClick={() => sendMessage(s)}
-                    className="rounded-full bg-white/15 backdrop-blur border border-white/25 px-4 py-1.5 text-white hover:bg-white hover:text-[#111] transition"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Popular Kitchens Section with Exact Recipe Photos */}
-          <section className="max-w-7xl mx-auto px-5 sm:px-8 py-14 space-y-6">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#111]">
-                  Popular in {user.city}
-                </h2>
-                <p className="text-sm text-neutral-500 mt-1">
-                  Exact recipe photos &amp; live ETA from {meta?.stats.restaurants ?? 120} kitchens ({meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes).
-                </p>
-              </div>
-              <button
-                onClick={() => navigate('explore')}
-                className="text-sm font-semibold text-[#111] underline underline-offset-4 hover:text-orange-600 shrink-0"
-              >
-                See all
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-10">
-              {popular.map((r) => {
-                const img = r.sample_dishes?.[0]
-                  ? getDishImage(r.sample_dishes[0].name, r.cuisine)
-                  : getCuisineTheme(r.cuisine).image;
-                return (
-                  <article
-                    key={r.id}
-                    onClick={() => { setOpenRestId(r.id); navigate('explore'); }}
-                    className="group cursor-pointer space-y-3"
-                  >
-                    <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-neutral-100">
-                      <img
-                        src={img}
-                        alt={r.sample_dishes?.[0]?.name || r.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#111] shadow-sm flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-orange-500" /> {r.eta_minutes} min
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-ink flex items-center gap-2">
+                      Genie Food Assistant
+                      <span className="inline-flex items-center gap-1 rounded-full bg-mint-50 text-mint-600 px-2 py-0.5 text-[10px] font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-mint-500 animate-pulse" />
+                        Live
                       </span>
                     </div>
-                    <div className="space-y-0.5">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-bold text-base text-[#111] group-hover:text-orange-600 transition">{r.name}</h3>
-                        <span className="flex items-center gap-1 text-sm font-semibold">
-                          <Star className="w-3.5 h-3.5 fill-[#111] text-[#111]" /> {r.rating.toFixed(1)}
-                        </span>
+                    <div className="text-[11px] text-muted truncate">
+                      {suggestions.time_slot} in {user.city} · Powered by remote <code className="font-mono text-swiggy-600">/mcp</code>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {suggestions.weather && (
+                    <span className="hidden sm:inline-flex items-center gap-1.5 clay-chip px-3 py-1.5 text-[11px] font-bold text-ink">
+                      <CloudSun className="w-3.5 h-3.5 text-swiggy-500" />
+                      {Math.round(suggestions.weather.temp_c)}°C · {suggestions.weather.condition}
+                    </span>
+                  )}
+                  {messages.length > 0 && (
+                    <button
+                      onClick={() => { setMessages([]); setConversationId(null); }}
+                      className="clay-chip px-3.5 py-1.5 text-xs font-bold text-ink"
+                    >
+                      + New chat
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Chat body */}
+              <div className="flex-1 overflow-y-auto soft-scroll px-5 sm:px-8 py-6">
+                {messages.length === 0 ? (
+                  /* Claude-style calm centered welcome state */
+                  <div className="max-w-xl mx-auto py-8 sm:py-12 text-center space-y-6">
+                    <div className="flex justify-center">
+                      <div className="clay-photo w-28 h-24 overflow-hidden rotate-[-2deg]">
+                        <img
+                          src="/images/dishes/masala_dosa.jpg"
+                          alt="Crispy Masala Dosa"
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      <p className="text-xs text-neutral-500">
-                        {r.cuisine} · From ₹{r.min_dish_price} · {r.matching_safe_dishes} safe for you
+                      <div className="clay-photo w-28 h-24 overflow-hidden -ml-5 mt-3 rotate-[3deg]">
+                        <img
+                          src="/images/dishes/hyderabadi_chicken_biryani.jpg"
+                          alt="Biryani"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="clay-photo w-24 h-20 overflow-hidden -ml-5 -mt-1 rotate-[-4deg] hidden sm:block">
+                        <img
+                          src="/images/dishes/gulab_jamun.jpg"
+                          alt="Gulab Jamun"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h1 className="font-serif text-4xl sm:text-[46px] font-medium tracking-[-0.02em] text-ink leading-[1.1]">
+                        Hungry, {firstName}?
+                      </h1>
+                      <p className="text-sm sm:text-[15px] text-muted max-w-md mx-auto leading-relaxed">
+                        Tell me what you crave in English or Hinglish. Every dish is checked against your diet, allergens, and budget through <strong className="text-ink">live MCP tools</strong> on the right.
                       </p>
                     </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        </main>
-      ) : (
-        /* ===== ACTIVE GENIE WORKSPACE: STREAMING CHAT + ALWAYS-VISIBLE TOOL CALLS + LIVE CART PANEL (AccioJob Architecture Spec!) ===== */
-        <main className="flex-1 bg-[#F8F8F6] min-h-[calc(100vh-68px)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* LEFT: Streaming Chat + Highlighted Composer */}
-            <section className="lg:col-span-7 bg-white rounded-3xl border border-neutral-200/80 shadow-sm flex flex-col min-h-[600px] max-h-[calc(100vh-116px)]">
-              <div className="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="font-bold text-sm text-[#111]">Genie Streaming Chat</span>
-                  <span className="text-[11px] font-mono text-neutral-400">· /mcp</span>
-                </div>
-                <button
-                  onClick={() => { setMessages([]); setConversationId(null); }}
-                  className="text-xs font-semibold text-[#111] hover:text-orange-600"
-                >
-                  + New order
-                </button>
-              </div>
 
-              <div className="flex-1 overflow-y-auto soft-scroll p-5 space-y-5">
-                {messages.map((m) => (
-                  <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'space-y-2'}>
-                    {m.role === 'user' ? (
-                      <div className="max-w-[82%] rounded-2xl bg-[#111] text-white px-4 py-2.5 text-sm font-medium">
-                        {m.content}
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <div className="space-y-1.5">
-                          {m.content ? renderReply(m.content) : (
-                            <span className="text-sm text-neutral-400 animate-pulse">Checking safe kitchens…</span>
-                          )}
-                        </div>
-
-                        {m.content.includes('Order Preview') && cartPrimaryDish && (
-                          <div className="mt-2 rounded-2xl bg-[#F6F6F4] p-3.5 flex flex-col sm:flex-row items-center gap-3.5 border border-neutral-200/70">
-                            <img
-                              src={getDishImage(cartPrimaryDish.name)}
-                              alt={cartPrimaryDish.name}
-                              className="w-full sm:w-24 h-20 rounded-xl object-cover shrink-0"
-                            />
-                            <div className="flex-1 min-w-0 w-full space-y-1">
-                              <div className="font-bold text-sm text-[#111] truncate">
-                                {cartPrimaryDish.quantity}× {cartPrimaryDish.name}
-                              </div>
-                              <div className="text-xs text-neutral-500">
-                                {cartPrimaryDish.restaurant_name} · ~{cart?.eta_minutes}m · Total ₹{cart?.total}
-                              </div>
-                              <div className="flex gap-2 pt-1">
-                                <button
-                                  onClick={() => sendMessage('yes')}
-                                  className="rounded-full bg-orange-500 hover:bg-orange-600 text-white px-4 py-1.5 text-xs font-bold transition"
-                                >
-                                  Yes, place order (₹{cart?.total})
-                                </button>
-                                <button
-                                  onClick={() => setInput('Swap for something less spicy')}
-                                  className="rounded-full bg-white border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-[#111]"
-                                >
-                                  Edit
-                                </button>
-                              </div>
+                    <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+                      {(suggestions.suggestions.length > 0
+                        ? suggestions.suggestions
+                        : [
+                            'Spicy veg under ₹300 that arrives in 30 mins',
+                            'Kuch teekha and tasty under ₹250',
+                            'Swap my dish for something less spicy',
+                          ]
+                      ).slice(0, 4).map((s, i) => (
+                        <button
+                          key={i}
+                          onClick={() => sendMessage(s)}
+                          className="clay-chip px-4 py-2 text-xs font-semibold text-ink hover:text-swiggy-600 text-left"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  /* Clean Claude conversation stream */
+                  <div className="max-w-2xl mx-auto space-y-6">
+                    {messages.map((m) => (
+                      <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex gap-3 items-start'}>
+                        {m.role === 'user' ? (
+                          <div className="max-w-[82%] clay-card-peach px-4 py-3 text-[14.5px] font-semibold text-ink leading-relaxed">
+                            {m.content}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="w-8 h-8 rounded-xl clay-btn-orange flex items-center justify-center shrink-0 mt-0.5">
+                              <Sparkles className="w-3.5 h-3.5" />
                             </div>
-                          </div>
-                        )}
+                            <div className="flex-1 min-w-0 space-y-2.5">
+                              {/* Inline subtle tool pills (like Claude tool-use blocks) */}
+                              {m.tool_calls.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {m.tool_calls.map((tc, idx) => (
+                                    <span
+                                      key={idx}
+                                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${
+                                        tc.ok === false
+                                          ? 'bg-rose-100 text-rose-700'
+                                          : 'bg-mint-50 text-mint-600'
+                                      }`}
+                                    >
+                                      <Terminal className="w-2.5 h-2.5" />
+                                      {tc.tool}()
+                                      {tc.latency_ms !== undefined && <span className="opacity-70">{tc.latency_ms}ms</span>}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
 
-                        {m.provider && (
-                          <div className="text-[11px] font-mono text-neutral-400">
-                            {m.model} · {m.latency_ms ? `${(m.latency_ms / 1000).toFixed(2)}s` : ''}
-                            {m.estimated_cost_usd ? ` · $${m.estimated_cost_usd.toFixed(4)}` : ''}
-                          </div>
+                              <div className="space-y-1">
+                                {m.content ? renderReply(m.content) : (
+                                  <div className="inline-flex items-center gap-2 text-sm text-muted">
+                                    <span className="w-2 h-2 rounded-full bg-swiggy-500 animate-bounce" />
+                                    Calling safe MCP tools…
+                                  </div>
+                                )}
+                              </div>
+
+                              {m.content.includes('Order Preview') && cartPrimaryDish && (
+                                <div className="mt-2 clay-card-sm p-4 flex flex-col sm:flex-row items-center gap-4">
+                                  <img
+                                    src={getDishImage(cartPrimaryDish.name)}
+                                    alt={cartPrimaryDish.name}
+                                    className="clay-photo w-full sm:w-28 h-24 object-cover shrink-0"
+                                  />
+                                  <div className="flex-1 min-w-0 w-full space-y-1.5">
+                                    <div className="font-extrabold text-[15px] text-ink truncate">
+                                      {cartPrimaryDish.quantity}× {cartPrimaryDish.name}
+                                    </div>
+                                    <div className="text-xs text-muted">
+                                      {cartPrimaryDish.restaurant_name} · ~{cart?.eta_minutes}m · Total <strong className="text-ink">₹{cart?.total}</strong>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2 pt-1">
+                                      <button
+                                        onClick={() => sendMessage('yes')}
+                                        className="clay-btn-orange px-4 py-2 text-xs font-bold"
+                                      >
+                                        Yes, place order (₹{cart?.total})
+                                      </button>
+                                      <button
+                                        onClick={() => setInput('Swap for something less spicy')}
+                                        className="clay-chip px-3.5 py-2 text-xs font-bold text-ink"
+                                      >
+                                        Swap milder
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
+                              {m.provider && (
+                                <div className="text-[11px] font-mono text-muted/80">
+                                  {m.model} · {m.latency_ms ? `${(m.latency_ms / 1000).toFixed(2)}s` : ''}
+                                  {m.estimated_cost_usd ? ` · $${m.estimated_cost_usd.toFixed(4)}` : ''}
+                                </div>
+                              )}
+                            </div>
+                          </>
                         )}
+                      </div>
+                    ))}
+
+                    {latestActiveOrder && (
+                      <div className="clay-card-mint p-4 text-xs flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <div className="font-extrabold text-mint-600 flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-mint-500 animate-pulse" />
+                            Live Order: {latestActiveOrder.order_id} · {latestActiveOrder.status.replace(/_/g, ' ')}
+                          </div>
+                          <div className="text-ink/80">
+                            {latestActiveOrder.restaurant_name} · ₹{latestActiveOrder.total} · ETA ~{latestActiveOrder.eta_minutes}m
+                          </div>
+                        </div>
+                        <button onClick={() => navigate('orders')} className="clay-btn-mint px-4 py-1.5 text-xs font-bold">
+                          Track live →
+                        </button>
                       </div>
                     )}
-                  </div>
-                ))}
 
-                {/* G3: Live Order Status pushed into chat stream! */}
-                {latestActiveOrder && (
-                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs space-y-1.5">
-                    <div className="flex items-center justify-between font-bold text-emerald-900">
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        Live order: {latestActiveOrder.order_id}
-                      </span>
-                      <span className="font-mono">{latestActiveOrder.status}</span>
-                    </div>
-                    <div className="text-emerald-800">
-                      {latestActiveOrder.restaurant_name} · ₹{latestActiveOrder.total} · ETA ~{latestActiveOrder.eta_minutes}m
-                    </div>
-                    <button onClick={() => navigate('orders')} className="font-semibold text-emerald-900 underline underline-offset-2">
-                      Open full tracker →
-                    </button>
+                    <div ref={chatEndRef} />
                   </div>
                 )}
-
-                <div ref={chatEndRef} />
               </div>
 
-              <div className="p-3.5 border-t border-neutral-100">
+              {/* Fluffy Clay Composer */}
+              <div className="px-5 sm:px-8 pb-5 pt-3">
                 <form
                   onSubmit={(e) => { e.preventDefault(); sendMessage(); }}
-                  className="rounded-full bg-white border-2 border-orange-400/70 shadow-[0_0_0_3px_rgba(249,115,22,0.12)] px-3 py-1.5 flex items-center gap-2"
+                  className="clay-inset rounded-[26px] p-2 pl-3 flex items-center gap-2 focus-within:ring-2 focus-within:ring-swiggy-400/60 transition"
                 >
-                  <button type="button" onClick={toggleVoice} aria-label="Speak" className={`p-2 rounded-full ${listening ? 'bg-rose-600 text-white animate-pulse' : 'text-neutral-500 hover:bg-neutral-100'}`}>
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    aria-label="Speak your order"
+                    className={`p-2.5 rounded-full transition shrink-0 ${
+                      listening ? 'bg-rose-500 text-white animate-pulse' : 'text-muted hover:text-swiggy-600 hover:bg-white/70'
+                    }`}
+                  >
                     {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                   </button>
-                  <button type="button" onClick={() => setTtsOn((v) => !v)} aria-label="Toggle voice replies" className={`p-2 rounded-full ${ttsOn ? 'text-orange-600' : 'text-neutral-500 hover:bg-neutral-100'}`}>
+                  <button
+                    type="button"
+                    onClick={() => setTtsOn((v) => !v)}
+                    aria-label="Toggle voice replies"
+                    className={`p-2.5 rounded-full transition shrink-0 ${
+                      ttsOn ? 'text-swiggy-600 bg-white/80' : 'text-muted hover:text-swiggy-600 hover:bg-white/70'
+                    }`}
+                  >
                     {ttsOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                   </button>
                   <input
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder='Reply "yes", "make it two", or ask for something else…'
-                    className="flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-400"
+                    placeholder='Message Genie… e.g. "spicy veg under ₹300 in 30 mins" or "make it two"'
+                    className="flex-1 bg-transparent text-sm font-medium text-ink outline-none placeholder:text-muted/70 min-w-0 py-2"
                   />
                   <button
                     type="submit"
                     disabled={!input.trim() || sending}
                     aria-label="Send message"
-                    className="w-9 h-9 rounded-full bg-orange-500 text-white flex items-center justify-center hover:bg-orange-600 disabled:opacity-40 transition shrink-0"
+                    className="clay-btn-orange w-10 h-10 flex items-center justify-center disabled:opacity-45 shrink-0"
                   >
                     <ArrowUp className="w-4 h-4" />
                   </button>
                 </form>
+                <div className="flex items-center justify-between text-[11px] text-muted mt-2 px-2">
+                  <span>Always previews your bill &amp; waits for &ldquo;yes&rdquo; before placing.</span>
+                  <span className="hidden sm:inline font-mono">POST /mcp · Bearer Auth</span>
+                </div>
               </div>
             </section>
 
-            {/* RIGHT: ALWAYS-VISIBLE Live Cart Panel + Visible MCP Tool Calls */}
-            <aside className="lg:col-span-5 space-y-4">
-              {/* Live Cart Panel */}
-              <div className="bg-white rounded-3xl border border-neutral-200/80 shadow-sm p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-bold text-sm text-[#111]">
-                    <ShoppingBag className="w-4 h-4 text-orange-500" /> Live Cart
+            {/* ===== RIGHT: ALWAYS-VISIBLE MCP CALLING PANEL + LIVE BAG ===== */}
+            <aside className="lg:col-span-5 xl:col-span-4 space-y-5 lg:sticky lg:top-[88px]">
+              {/* Live MCP Calling Panel */}
+              <div className="clay-card p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl clay-card-mint flex items-center justify-center">
+                      <Activity className="w-4 h-4 text-mint-600" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold text-sm text-ink leading-tight">Live MCP Calling</div>
+                      <div className="font-mono text-[10px] text-muted">Streamable HTTP · /mcp</div>
+                    </div>
                   </div>
-                  <span className="text-xs text-neutral-500">{cart?.item_count || 0} item(s)</span>
+                  <button
+                    onClick={() => setShowMcpSnippet((v) => !v)}
+                    className="clay-chip px-2.5 py-1 text-[10.5px] font-bold text-ink flex items-center gap-1"
+                  >
+                    <Code2 className="w-3 h-3 text-swiggy-500" />
+                    {showMcpSnippet ? 'Hide JSON' : 'Config'}
+                  </button>
+                </div>
+
+                {/* Collapsible Claude Desktop / Cursor MCP Config */}
+                {showMcpSnippet && (
+                  <div className="clay-inset p-3 space-y-2">
+                    <div className="flex items-center justify-between text-[10.5px] font-semibold text-muted">
+                      <span>Claude Desktop / Cursor MCP Config</span>
+                      <button onClick={copyMcpConfig} className="inline-flex items-center gap-1 text-swiggy-600 font-bold">
+                        {copiedMcp ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedMcp ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                    <pre className="font-mono text-[10px] text-ink/85 overflow-x-auto leading-relaxed">{mcpSnippet}</pre>
+                  </div>
+                )}
+
+                {/* 8 Exact MCP Tools Registry */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                    <span>8 Registered Tools</span>
+                    <span className="text-swiggy-600 font-mono">{liveTrace.length} calls</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MCP_TOOLS.map((tool) => {
+                      const hit = calledToolNames.has(tool);
+                      return (
+                        <span
+                          key={tool}
+                          className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+                            hit
+                              ? 'bg-mint-500 text-white shadow-sm'
+                              : 'bg-white/80 text-muted border border-line'
+                          }`}
+                        >
+                          {hit ? '● ' : ''}{tool}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Chronological Live Call Feed */}
+                {liveTrace.length === 0 ? (
+                  <div className="clay-inset p-4 text-center space-y-1">
+                    <div className="text-xs font-bold text-ink">Waiting for first tool call…</div>
+                    <div className="text-[11px] text-muted leading-relaxed">
+                      Send a message to Genie — every <code className="font-mono text-swiggy-600">/mcp</code> call, argument, latency &amp; guardrail block streams live here.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-60 overflow-y-auto soft-scroll pr-1">
+                    {liveTrace.map((t, i) => (
+                      <div key={i} className="clay-card-sm p-3 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-ink truncate">{t.tool}()</span>
+                          <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                            t.ok === false
+                              ? 'bg-rose-100 text-rose-700'
+                              : t.latency_ms === undefined
+                              ? 'bg-swiggy-100 text-swiggy-700 animate-pulse'
+                              : 'bg-mint-50 text-mint-600'
+                          }`}>
+                            {t.ok === false
+                              ? t.error_code || 'BLOCKED'
+                              : t.latency_ms === undefined
+                              ? 'CALLING…'
+                              : `${t.latency_ms}ms OK`}
+                          </span>
+                        </div>
+                        {t.summary && <div className="text-[11px] text-muted leading-snug">{t.summary}</div>}
+                        <pre className="font-mono text-[10px] text-ink/75 bg-white/75 rounded-xl px-2.5 py-1.5 whitespace-pre-wrap break-all border border-line/60">
+                          {JSON.stringify(t.args)}
+                        </pre>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Compact Live Bag Card */}
+              <div className="clay-card p-5 space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl clay-card-peach flex items-center justify-center">
+                      <ShoppingBag className="w-4 h-4 text-swiggy-600" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold text-sm text-ink leading-tight">Live Bag</div>
+                      <div className="text-[11px] text-muted">
+                        {cart?.restaurant?.name || `${cart?.item_count || 0} items`}
+                      </div>
+                    </div>
+                  </div>
+                  {cart && cart.item_count > 0 && (
+                    <button
+                      onClick={() => api.clearCart().then(setCart)}
+                      aria-label="Clear bag"
+                      className="clay-chip p-2 text-muted hover:text-rose-600"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
 
                 {!cart || cart.items.length === 0 ? (
-                  <p className="text-xs text-neutral-500 py-3">Empty bag. Ask Genie to search and add safe dishes.</p>
+                  <p className="text-xs text-muted clay-inset px-4 py-3 text-center">
+                    Bag is empty — ask Genie or pick a dish below.
+                  </p>
                 ) : (
                   <div className="space-y-3">
-                    <div className="divide-y divide-neutral-100 max-h-52 overflow-y-auto soft-scroll">
+                    <div className="space-y-2 max-h-44 overflow-y-auto soft-scroll pr-1">
                       {cart.items.map((item) => (
-                        <div key={item.dish_id} className="py-2.5 flex items-center gap-3">
-                          <img src={getDishImage(item.name)} alt={item.name} className="w-12 h-12 rounded-xl object-cover shrink-0" />
+                        <div key={item.dish_id} className="clay-card-sm p-2.5 flex items-center gap-3">
+                          <img src={getDishImage(item.name)} alt={item.name} className="w-11 h-11 rounded-xl object-cover shrink-0 border-2 border-white shadow-sm" />
                           <div className="flex-1 min-w-0">
-                            <div className="font-semibold text-xs text-[#111] truncate">{item.name}</div>
-                            <div className="text-[11px] text-neutral-500">₹{item.unit_price} · Spice {item.spice_level}/5</div>
+                            <div className="font-bold text-xs text-ink truncate">{item.name}</div>
+                            <div className="text-[10.5px] text-muted">₹{item.unit_price} · Spice {item.spice_level}/5</div>
                           </div>
-                          <div className="flex items-center gap-1 bg-[#F6F6F4] rounded-full px-1.5 py-0.5 text-xs shrink-0">
+                          <div className="flex items-center gap-1.5 clay-inset rounded-full px-2 py-1 text-xs shrink-0">
                             <button aria-label={`Decrease quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity - 1).then(setCart)}><Minus className="w-3 h-3" /></button>
-                            <span className="w-4 text-center font-bold">{item.quantity}</span>
+                            <span className="w-3.5 text-center font-extrabold">{item.quantity}</span>
                             <button aria-label={`Increase quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity + 1).then(setCart)}><Plus className="w-3 h-3" /></button>
                           </div>
                         </div>
@@ -811,118 +987,143 @@ export default function App() {
                     </div>
 
                     {cart.requires_high_value_confirm && (
-                      <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                      <div className="flex items-start gap-2 rounded-2xl bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>Above ₹{cart.high_value_threshold} — double confirm required.</span>
                       </div>
                     )}
 
-                    <div className="border-t border-neutral-100 pt-2.5 text-xs space-y-1">
-                      <div className="flex justify-between text-neutral-500"><span>Subtotal · Delivery · Tax</span><span>₹{cart.subtotal} + {cart.delivery_fee === 0 ? 'Free' : `₹${cart.delivery_fee}`} + ₹{cart.tax}</span></div>
-                      <div className="flex justify-between font-bold text-sm text-[#111]"><span>Total</span><span>₹{cart.total}</span></div>
+                    <div className="flex items-center justify-between text-xs px-1">
+                      <span className="text-muted">Sub ₹{cart.subtotal} + Del {cart.delivery_fee === 0 ? 'Free' : `₹${cart.delivery_fee}`} + Tax ₹{cart.tax}</span>
+                      <span className="font-extrabold text-base text-ink">₹{cart.total}</span>
                     </div>
 
-                    <div className="flex gap-2">
-                      <button onClick={openPreview} className="flex-1 rounded-full bg-[#111] hover:bg-orange-600 py-2.5 text-xs font-bold text-white transition">
-                        Preview &amp; Place Order
-                      </button>
-                      <button onClick={() => api.clearCart().then(setCart)} aria-label="Clear cart" className="rounded-full bg-[#F6F6F4] hover:bg-rose-50 hover:text-rose-700 px-3">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Visible MCP Tool Calls Panel */}
-              <div className="bg-white rounded-3xl border border-neutral-200/80 shadow-sm p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-bold text-sm text-[#111]">
-                    <Activity className="w-4 h-4 text-emerald-600" /> Visible MCP Tool Calls
-                  </div>
-                  <span className="font-mono text-[10px] bg-neutral-100 px-2 py-0.5 rounded-full text-neutral-600">{liveTrace.length} calls</span>
-                </div>
-
-                {liveTrace.length === 0 ? (
-                  <p className="text-xs text-neutral-500">Tool calls and guardrail blocks appear live here.</p>
-                ) : (
-                  <div className="space-y-2 max-h-64 overflow-y-auto soft-scroll">
-                    {liveTrace.map((t, i) => (
-                      <div key={i} className="rounded-xl bg-[#F8F8F6] border border-neutral-200/70 p-2.5 text-xs space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono font-bold text-[#111]">{t.tool}()</span>
-                          <span className={`font-mono text-[10px] px-2 py-0.5 rounded-full ${t.ok === false ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                            {t.ok === false ? t.error_code || 'BLOCKED' : `${t.latency_ms ?? 0}ms OK`}
-                          </span>
-                        </div>
-                        {t.summary && <div className="text-[11px] text-neutral-500">{t.summary}</div>}
-                        <pre className="text-[10px] font-mono text-neutral-500 overflow-x-auto">{JSON.stringify(t.args)}</pre>
-                      </div>
-                    ))}
+                    <button onClick={openPreview} className="w-full clay-btn-orange py-3 text-xs font-extrabold">
+                      Preview &amp; Place Order · ₹{cart.total}
+                    </button>
                   </div>
                 )}
               </div>
             </aside>
           </div>
+
+          {/* Swiggy-inspired Appetizing Popular Kitchens Shelf (shown on Home welcome!) */}
+          {messages.length === 0 && popular.length > 0 && (
+            <section className="pt-2 space-y-4">
+              <div className="flex items-end justify-between gap-4 px-1">
+                <div>
+                  <h2 className="text-2xl font-extrabold tracking-tight text-ink">
+                    Top picks in {user.city}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-muted">
+                    {meta?.stats.restaurants ?? 120} kitchens · {meta?.stats.dishes.toLocaleString('en-IN') ?? '3,000'} dishes with verified exact photos.
+                  </p>
+                </div>
+                <button
+                  onClick={() => navigate('explore')}
+                  className="clay-chip px-4 py-2 text-xs font-bold text-swiggy-600 shrink-0"
+                >
+                  See all {meta?.stats.restaurants ?? 120} →
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {popular.map((r) => {
+                  const img = r.sample_dishes?.[0]
+                    ? getDishImage(r.sample_dishes[0].name, r.cuisine)
+                    : getCuisineTheme(r.cuisine).image;
+                  return (
+                    <article
+                      key={r.id}
+                      onClick={() => { setOpenRestId(r.id); navigate('explore'); }}
+                      className="clay-card p-3.5 cursor-pointer group hover:-translate-y-1 transition duration-200 space-y-3"
+                    >
+                      <div className="relative aspect-[16/10] clay-photo overflow-hidden bg-swiggy-50">
+                        <img
+                          src={img}
+                          alt={r.sample_dishes?.[0]?.name || r.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-ink shadow flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-swiggy-500" /> {r.eta_minutes} min
+                        </span>
+                        <span className="absolute top-2.5 right-2.5 rounded-full bg-mint-500 text-white px-2.5 py-0.5 text-[11px] font-extrabold shadow flex items-center gap-1">
+                          <Star className="w-3 h-3 fill-white text-white" /> {r.rating.toFixed(1)}
+                        </span>
+                      </div>
+                      <div className="px-1.5 pb-1 space-y-0.5">
+                        <h3 className="font-extrabold text-base text-ink group-hover:text-swiggy-600 transition truncate">{r.name}</h3>
+                        <p className="text-xs text-muted truncate">
+                          {r.cuisine} · From ₹{r.min_dish_price} · {r.matching_safe_dishes} safe for you
+                        </p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </main>
       )}
 
-      {/* Slide-Over Bag Drawer (from Explore / Smart Pick / Orders) */}
+      {/* Slide-Over Clay Bag Drawer */}
       {bagOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]">
-          <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-neutral-100">
-              <h2 className="text-lg font-bold text-[#111]">Your Bag</h2>
-              <button onClick={() => setBagOpen(false)} aria-label="Close bag" className="rounded-full p-2 hover:bg-[#F6F6F4]">
+        <div className="fixed inset-0 z-50 flex justify-end bg-ink/35 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-md clay-card h-full flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-line">
+              <h2 className="text-lg font-extrabold text-ink">Your Bag</h2>
+              <button onClick={() => setBagOpen(false)} aria-label="Close bag" className="clay-chip p-2">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto soft-scroll p-6">
               {!cart || cart.items.length === 0 ? (
-                <div className="py-24 text-center space-y-3 text-sm text-neutral-500">
-                  <ShoppingBag className="w-8 h-8 mx-auto text-neutral-300" />
-                  <p>Your bag is empty.</p>
-                  <button onClick={() => { setBagOpen(false); navigate('explore'); }} className="font-semibold text-[#111] underline underline-offset-4">
-                    Explore kitchens
+                <div className="py-20 text-center space-y-4">
+                  <div className="w-16 h-16 rounded-3xl clay-card-peach mx-auto flex items-center justify-center">
+                    <ShoppingBag className="w-7 h-7 text-swiggy-600" />
+                  </div>
+                  <p className="text-sm font-semibold text-muted">Your bag is empty.</p>
+                  <button onClick={() => { setBagOpen(false); navigate('explore'); }} className="clay-btn-orange px-6 py-2.5 text-xs font-bold">
+                    Explore Kitchens
                   </button>
                 </div>
               ) : (
-                <div className="space-y-6">
-                  <div className="flex items-start justify-between">
+                <div className="space-y-5">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-bold text-base text-[#111]">{cart.restaurant?.name}</h3>
-                      <p className="text-xs text-neutral-500">~{cart.eta_minutes} min · {cart.delivery_address}</p>
+                      <h3 className="font-extrabold text-base text-ink">{cart.restaurant?.name}</h3>
+                      <p className="text-xs text-muted">~{cart.eta_minutes} min · {cart.delivery_address}</p>
                     </div>
-                    <button onClick={() => api.clearCart().then(setCart)} aria-label="Clear bag" className="p-2 rounded-full text-neutral-400 hover:bg-rose-50 hover:text-rose-700">
+                    <button onClick={() => api.clearCart().then(setCart)} aria-label="Clear bag" className="clay-chip p-2 text-muted hover:text-rose-600">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="divide-y divide-neutral-100">
+                  <div className="space-y-2.5">
                     {cart.items.map((item) => (
-                      <div key={item.dish_id} className="py-3.5 flex items-center gap-3.5">
-                        <img src={getDishImage(item.name)} alt={item.name} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                      <div key={item.dish_id} className="clay-card-sm p-3 flex items-center gap-3.5">
+                        <img src={getDishImage(item.name)} alt={item.name} className="clay-photo w-14 h-14 object-cover shrink-0" />
                         <div className="flex-1 min-w-0">
-                          <div className="font-semibold text-sm text-[#111] truncate">{item.name}</div>
-                          <div className="text-xs text-neutral-500">₹{item.unit_price} · Spice {item.spice_level}/5</div>
+                          <div className="font-bold text-sm text-ink truncate">{item.name}</div>
+                          <div className="text-xs text-muted">₹{item.unit_price} · Spice {item.spice_level}/5</div>
                         </div>
-                        <div className="flex items-center gap-1.5 bg-[#F6F6F4] rounded-full px-2 py-1 shrink-0 text-xs">
+                        <div className="flex items-center gap-1.5 clay-inset rounded-full px-2.5 py-1.5 shrink-0 text-xs">
                           <button aria-label={`Decrease quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity - 1).then(setCart)}><Minus className="w-3 h-3" /></button>
-                          <span className="w-4 text-center font-bold">{item.quantity}</span>
+                          <span className="w-4 text-center font-extrabold">{item.quantity}</span>
                           <button aria-label={`Increase quantity of ${item.name}`} onClick={() => api.updateCartItem(item.dish_id, item.quantity + 1).then(setCart)}><Plus className="w-3 h-3" /></button>
                         </div>
                       </div>
                     ))}
                   </div>
-                  <div className="space-y-2 text-sm border-t border-neutral-100 pt-4">
-                    <div className="flex justify-between text-neutral-500"><span>Item total</span><span>₹{cart.subtotal}</span></div>
-                    <div className="flex justify-between text-neutral-500"><span>Delivery</span><span>{cart.delivery_fee === 0 ? 'Free' : `₹${cart.delivery_fee}`}</span></div>
-                    <div className="flex justify-between text-neutral-500"><span>Tax (5%)</span><span>₹{cart.tax}</span></div>
-                    <div className="flex justify-between font-bold text-base text-[#111] pt-2 border-t border-neutral-100">
+                  <div className="clay-inset p-4 space-y-2 text-sm">
+                    <div className="flex justify-between text-muted"><span>Item total</span><span>₹{cart.subtotal}</span></div>
+                    <div className="flex justify-between text-muted"><span>Delivery</span><span>{cart.delivery_fee === 0 ? 'Free' : `₹${cart.delivery_fee}`}</span></div>
+                    <div className="flex justify-between text-muted"><span>Tax (5%)</span><span>₹{cart.tax}</span></div>
+                    <div className="flex justify-between font-extrabold text-base text-ink pt-2 border-t border-line">
                       <span>To pay</span><span>₹{cart.total}</span>
                     </div>
                   </div>
-                  <button onClick={openPreview} className="w-full rounded-full bg-[#111] hover:bg-orange-600 py-3.5 text-sm font-bold text-white transition">
-                    Preview &amp; Place Order
+                  <button onClick={openPreview} className="w-full clay-btn-orange py-3.5 text-sm font-extrabold">
+                    Preview &amp; Place Order · ₹{cart.total}
                   </button>
                 </div>
               )}
@@ -931,40 +1132,45 @@ export default function App() {
         </div>
       )}
 
-      {/* Confirmation Lock Modal */}
+      {/* Clay Confirmation Lock Modal */}
       {previewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl space-y-5">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-              <h3 className="font-bold text-xl text-[#111]">Confirm order</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md clay-card p-7 space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl clay-card-mint flex items-center justify-center">
+                <CheckCircle2 className="w-5 h-5 text-mint-600" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-xl text-ink">Confirm Order</h3>
+                <p className="text-xs text-muted">Single-use code lock verified</p>
+              </div>
             </div>
-            <div className="rounded-xl bg-[#F6F6F4] px-3.5 py-2.5 font-mono text-[11px] text-neutral-500">
-              Lock ID: <strong className="text-[#111]">{previewModal.confirmation_id}</strong>
+            <div className="clay-inset px-3.5 py-2.5 font-mono text-[11px] text-muted">
+              Lock ID: <strong className="text-ink">{previewModal.confirmation_id}</strong>
             </div>
             <div className="space-y-1.5 text-sm">
-              <div className="font-bold text-[#111]">{previewModal.restaurant.name}</div>
+              <div className="font-extrabold text-ink">{previewModal.restaurant.name}</div>
               {previewModal.items.map((it) => (
-                <div key={it.dish_id} className="flex justify-between text-neutral-700">
+                <div key={it.dish_id} className="flex justify-between text-ink/80">
                   <span>{it.quantity}× {it.name}</span>
-                  <span>₹{it.line_total}</span>
+                  <span className="font-semibold">₹{it.line_total}</span>
                 </div>
               ))}
-              <div className="border-t border-neutral-100 pt-2.5 flex justify-between font-bold text-base text-[#111]">
+              <div className="border-t border-line pt-2.5 flex justify-between font-extrabold text-base text-ink">
                 <span>Total</span>
                 <span>₹{previewModal.total}</span>
               </div>
-              <div className="text-xs text-neutral-500">Deliver to {previewModal.delivery_address} · ~{previewModal.eta_minutes} min</div>
+              <div className="text-xs text-muted">Deliver to {previewModal.delivery_address} · ~{previewModal.eta_minutes} min</div>
             </div>
             {previewModal.requires_high_value_confirm && (
-              <label className="flex items-start gap-2.5 rounded-2xl bg-amber-50 p-3.5 text-xs text-amber-900 cursor-pointer">
-                <input type="checkbox" checked={highValueAck} onChange={(e) => setHighValueAck(e.target.checked)} className="mt-0.5 accent-orange-600" />
+              <label className="flex items-start gap-2.5 rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 cursor-pointer">
+                <input type="checkbox" checked={highValueAck} onChange={(e) => setHighValueAck(e.target.checked)} className="mt-0.5 accent-swiggy-500" />
                 <span>I confirm this high-value order above ₹{previewModal.high_value_threshold} (₹{previewModal.total}).</span>
               </label>
             )}
-            <div className="flex gap-2.5">
-              <button onClick={() => setPreviewModal(null)} className="flex-1 rounded-full bg-[#F6F6F4] py-3 text-xs font-bold text-[#111] hover:bg-neutral-200">Cancel</button>
-              <button onClick={confirmOrder} disabled={previewModal.requires_high_value_confirm && !highValueAck} className="flex-1 rounded-full bg-[#111] py-3 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-40 transition">
+            <div className="flex gap-3">
+              <button onClick={() => setPreviewModal(null)} className="flex-1 clay-chip py-3 text-xs font-bold text-ink">Cancel</button>
+              <button onClick={confirmOrder} disabled={previewModal.requires_high_value_confirm && !highValueAck} className="flex-1 clay-btn-orange py-3 text-xs font-extrabold disabled:opacity-45">
                 Place Order
               </button>
             </div>
