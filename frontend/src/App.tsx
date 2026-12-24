@@ -180,7 +180,7 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('twiggy_theme', theme);
     const metaTag = document.querySelector('meta[name="color-scheme"]');
-    if (metaTag) metaTag.setAttribute('content', theme === 'dark' ? 'dark' : 'light');
+    if (metaTag) metaTag.setAttribute('content', theme === 'dark' ? 'dark' : 'light only');
   }, [theme]);
 
   useEffect(() => {

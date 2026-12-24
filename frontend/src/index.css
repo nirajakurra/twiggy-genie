@@ -9,7 +9,7 @@
 
 :root,
 :root[data-theme='white'] {
-  color-scheme: light;
+  color-scheme: light only;
   --bg-page: #FFFFFF;
   --bg-image: none;
   --text-ink: #1F2430;
