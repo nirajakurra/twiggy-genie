@@ -192,12 +192,12 @@ export function AuthPage({ onAuthenticated }: Props) {
         {/* Right: Clean Segmented Sign in / Create account Card */}
         <section className="lg:col-span-5 clay-card p-7 sm:p-8 flex flex-col justify-center space-y-5">
           {/* Segmented Tabs */}
-          <div className="clay-inset p-1.5 rounded-full grid grid-cols-2 gap-1">
+          <div className="clay-inset p-1.5 rounded-full grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={() => { setMode('login'); setErr(''); }}
-              className={`py-2 rounded-full text-xs font-extrabold transition ${
-                mode === 'login' ? 'clay-btn-orange' : 'text-muted hover:text-ink'
+              className={`py-2.5 rounded-full text-xs font-extrabold ${
+                mode === 'login' ? 'clay-btn-orange' : 'text-ink/75 hover:text-ink hover:bg-white/60'
               }`}
             >
               Sign in
@@ -205,8 +205,8 @@ export function AuthPage({ onAuthenticated }: Props) {
             <button
               type="button"
               onClick={() => { setMode('signup'); setErr(''); }}
-              className={`py-2 rounded-full text-xs font-extrabold transition ${
-                mode === 'signup' ? 'clay-btn-orange' : 'text-muted hover:text-ink'
+              className={`py-2.5 rounded-full text-xs font-extrabold ${
+                mode === 'signup' ? 'clay-btn-orange' : 'text-ink/75 hover:text-ink hover:bg-white/60'
               }`}
             >
               Create account
