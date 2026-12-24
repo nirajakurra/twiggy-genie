@@ -383,14 +383,14 @@ export function DecisionCanvasView({ user, meta, onCartUpdated, onAskGenie }: Pr
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {data.top_ranked.map((dish, idx) => {
               const isSel = selected?.dish_id === dish.dish_id;
               return (
                 <article
                   key={dish.dish_id}
                   onClick={() => setSelected(dish)}
-                  className={`clay-card p-3.5 cursor-pointer space-y-3 hover:-translate-y-1 transition duration-200 ${
+                  className={`clay-card p-3 cursor-pointer space-y-2.5 hover:-translate-y-1 transition duration-200 ${
                     isSel ? 'ring-2 ring-swiggy-500 ring-offset-2 ring-offset-[var(--bg-page)]' : ''
                   }`}
                 >

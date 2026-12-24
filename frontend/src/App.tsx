@@ -201,7 +201,7 @@ export default function App() {
       api.getCart().catch(() => null),
       api.listOrders().catch(() => ({ orders: [] })),
       api.getSuggestions().catch(() => ({ time_slot: 'Today', suggestions: [] })),
-      api.searchRestaurants({ city, open_only: true, limit: 6 }).catch(() => ({ restaurants: [] })),
+      api.searchRestaurants({ city, open_only: true, limit: 8 }).catch(() => ({ restaurants: [] })),
       api.meta().catch(() => null),
     ]);
     if (c) setCart(c);
@@ -1059,7 +1059,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {popular.map((r) => {
                   const img = r.sample_dishes?.[0]
                     ? getDishImage(r.sample_dishes[0].name, r.cuisine)
@@ -1068,7 +1068,7 @@ export default function App() {
                     <article
                       key={r.id}
                       onClick={() => { setOpenRestId(r.id); navigate('explore'); }}
-                      className="clay-card p-3.5 cursor-pointer group hover:-translate-y-1 transition duration-200 space-y-3"
+                      className="clay-card p-3 cursor-pointer group hover:-translate-y-1 transition duration-200 space-y-2.5"
                     >
                       <div className="relative aspect-[16/10] clay-photo overflow-hidden bg-swiggy-50">
                         <img

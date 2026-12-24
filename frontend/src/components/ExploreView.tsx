@@ -195,9 +195,9 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
 
       {/* Claymorphism Restaurant Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="clay-card p-4 space-y-3 animate-pulse">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="clay-card p-3 space-y-2.5 animate-pulse">
               <div className="aspect-[16/10] rounded-2xl bg-swiggy-50" />
               <div className="h-4 w-2/3 bg-swiggy-100/60 rounded-full" />
               <div className="h-3 w-1/2 bg-swiggy-50 rounded-full" />
@@ -236,7 +236,7 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {restaurants.map((r) => {
             const heroImg = r.sample_dishes?.[0]
               ? getDishImage(r.sample_dishes[0].name, r.cuisine)
@@ -245,7 +245,7 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
               <article
                 key={r.id}
                 onClick={() => openRestaurant(r.id)}
-                className="clay-card p-3.5 group cursor-pointer hover:-translate-y-1 transition duration-200 space-y-3"
+                className="clay-card p-3 group cursor-pointer hover:-translate-y-1 transition duration-200 space-y-2.5"
               >
                 <div className="relative aspect-[16/10] clay-photo overflow-hidden bg-swiggy-50">
                   <img
