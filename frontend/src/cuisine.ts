@@ -84,6 +84,15 @@ const KNOWN_DISH_SLUGS = new Set([
 /** Returns the exact dish photo matching the recipe name (stripping variant suffixes). */
 export const DISH_IMAGE_VERSION = 'v2';
 
+/** Returns a unique, cuisine-matched restaurant hero photo (R001–R120) so no two kitchens repeat. */
+export function getRestaurantImage(restaurantId: string, cuisine = ''): string {
+  const rid = (restaurantId || '').trim().toUpperCase();
+  if (/^R\d{3}$/.test(rid)) {
+    return `/images/restaurants/${rid}.jpg?v1`;
+  }
+  return getCuisineTheme(cuisine).image;
+}
+
 export function getDishImage(dishName: string, cuisine = ''): string {
   const base = (dishName || '').split(' (')[0].trim().toLowerCase();
   const slug = base.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');

@@ -1,0 +1,569 @@
+{
+  "R004": {
+    "cuisine": "Biryani",
+    "name": "Royal Corner 4",
+    "source_title": "File:A home made plate of mutton biryani served with chicken kassa cooked in the bengali style.jpg"
+  },
+  "R012": {
+    "cuisine": "Biryani",
+    "name": "Desi House 12",
+    "source_title": "File:Chicken biriyani- My cafe restaurant - Meghalaya DSC 009.jpg"
+  },
+  "R020": {
+    "cuisine": "Biryani",
+    "name": "Green House 20",
+    "source_title": "File:Chicken biryani 02-06-2015 (India).jpg"
+  },
+  "R028": {
+    "cuisine": "Biryani",
+    "name": "Urban Express 28",
+    "source_title": "File:Dum Biryani Plate.jpg"
+  },
+  "R036": {
+    "cuisine": "Biryani",
+    "name": "Sweet Kitchen 36",
+    "source_title": "File:Chicken Dum Biryani 03.jpg"
+  },
+  "R044": {
+    "cuisine": "Biryani",
+    "name": "Chaat Corner 44",
+    "source_title": "File:Chicken Hyderabadi Biryani.JPG"
+  },
+  "R052": {
+    "cuisine": "Biryani",
+    "name": "Urban Junction 52",
+    "source_title": "File:Chicken Biryani Salad.jpg"
+  },
+  "R060": {
+    "cuisine": "Biryani",
+    "name": "Masala House 60",
+    "source_title": "File:Chicken Biryani in plate.jpg"
+  },
+  "R068": {
+    "cuisine": "Biryani",
+    "name": "Masala Cafe 68",
+    "source_title": "File:Chicken biryani 3.jpg"
+  },
+  "R076": {
+    "cuisine": "Biryani",
+    "name": "Tiffin Express 76",
+    "source_title": "File:Chicken tikka biryani.jpg"
+  },
+  "R084": {
+    "cuisine": "Biryani",
+    "name": "Tadka Point 84",
+    "source_title": "File:Chicken Biryani from the streets of Hyderabad.JPG"
+  },
+  "R100": {
+    "cuisine": "Biryani",
+    "name": "Masala Point 100",
+    "source_title": "File:Chicken Biryani combo.jpg"
+  },
+  "R108": {
+    "cuisine": "Biryani",
+    "name": "Grill Darbar 108",
+    "source_title": "File:Fresh Chicken Biryani .jpg"
+  },
+  "R116": {
+    "cuisine": "Biryani",
+    "name": "Tiffin Co 116",
+    "source_title": "File:Hyderabadi Chicken Biryani.jpg"
+  },
+  "R003": {
+    "cuisine": "Chinese",
+    "name": "Royal Point 3",
+    "source_title": "File:Pineapple fried rice at Banana Leaf in Milpitas, California.jpg"
+  },
+  "R011": {
+    "cuisine": "Chinese",
+    "name": "Desi Darbar 11",
+    "source_title": "File:Fried rice in home.jpg"
+  },
+  "R019": {
+    "cuisine": "Chinese",
+    "name": "Royal Co 19",
+    "source_title": "File:Malapascua, Vegetable fried rice, Philippines.jpg"
+  },
+  "R027": {
+    "cuisine": "Chinese",
+    "name": "Sweet House 27",
+    "source_title": "File:Fried rice ingredients.jpg"
+  },
+  "R035": {
+    "cuisine": "Chinese",
+    "name": "Dosa Point 35",
+    "source_title": "File:Koh Mak, Thailand, Fried rice with seafood, Thai fried rice.jpg"
+  },
+  "R051": {
+    "cuisine": "Chinese",
+    "name": "Dosa Junction 51",
+    "source_title": "File:Kimchi fried rice 2.jpg"
+  },
+  "R059": {
+    "cuisine": "Chinese",
+    "name": "Grill Cafe 59",
+    "source_title": "File:PermaLiv spring-rolls 07-06-20.jpg"
+  },
+  "R067": {
+    "cuisine": "Chinese",
+    "name": "Dragon Hub 67",
+    "source_title": "File:Spring rolls in restaurant in Siem Reap.jpg"
+  },
+  "R075": {
+    "cuisine": "Chinese",
+    "name": "Coastal Corner 75",
+    "source_title": "File:Spring rolls on sale.jpg"
+  },
+  "R083": {
+    "cuisine": "Chinese",
+    "name": "Dragon Point 83",
+    "source_title": "File:Spring roll 4.jpg"
+  },
+  "R091": {
+    "cuisine": "Chinese",
+    "name": "Sweet Junction 91",
+    "source_title": "File:Spring roll 5.jpg"
+  },
+  "R092": {
+    "cuisine": "Chinese",
+    "name": "Chaat Darbar 92",
+    "source_title": "File:Spring roll 001.jpg"
+  },
+  "R107": {
+    "cuisine": "Chinese",
+    "name": "Masala Express 107",
+    "source_title": "File:Spring Rolls (3357696061).jpg"
+  },
+  "R115": {
+    "cuisine": "Chinese",
+    "name": "Urban Point 115",
+    "source_title": "File:Vietnamese fried spring rolls in Ho Chi Minh City, Vietnam.jpg"
+  },
+  "R120": {
+    "cuisine": "Chinese",
+    "name": "Urban Point 120",
+    "source_title": "File:Spring Rolls (Keema Rolls).JPG"
+  },
+  "R007": {
+    "cuisine": "Desserts",
+    "name": "Dosa Junction 7",
+    "source_title": "File:Berries on heart waffles (Unsplash).jpg"
+  },
+  "R023": {
+    "cuisine": "Desserts",
+    "name": "Chaat Point 23",
+    "source_title": "File:Waffles with mixed berries in breakfast.jpg"
+  },
+  "R031": {
+    "cuisine": "Desserts",
+    "name": "Biryani Express 31",
+    "source_title": "File:Li\u00e8ge waffles with berries.jpg"
+  },
+  "R039": {
+    "cuisine": "Desserts",
+    "name": "Sweet Kitchen 39",
+    "source_title": "File:Belgian waffles & fruit - Brewhouse & Kitchen 2026-04-14.jpg"
+  },
+  "R047": {
+    "cuisine": "Desserts",
+    "name": "Coastal Point 47",
+    "source_title": "File:Herzwaffel mit Kirsche (27770734105).jpg"
+  },
+  "R055": {
+    "cuisine": "Desserts",
+    "name": "Desi Cafe 55",
+    "source_title": "File:Waffeln mit Milchreis.jpg"
+  },
+  "R063": {
+    "cuisine": "Desserts",
+    "name": "Tiffin Darbar 63",
+    "source_title": "File:Gdynia 20x062025 20250620 130411.jpg"
+  },
+  "R079": {
+    "cuisine": "Desserts",
+    "name": "Spice Kitchen 79",
+    "source_title": "File:Morning Glory, Ashland (4935575593).jpg"
+  },
+  "R087": {
+    "cuisine": "Desserts",
+    "name": "Dosa Co 87",
+    "source_title": "File:Bergisches Kaffeegedeck.jpg"
+  },
+  "R006": {
+    "cuisine": "Healthy",
+    "name": "Sweet House 6",
+    "source_title": "File:Autumn Chickpea Salad (3986173540).jpg"
+  },
+  "R014": {
+    "cuisine": "Healthy",
+    "name": "Urban Kitchen 14",
+    "source_title": "File:Colorful healthy Chickpea Salad - 49859083608.jpg"
+  },
+  "R030": {
+    "cuisine": "Healthy",
+    "name": "Green Express 30",
+    "source_title": "File:Chickpea salad sandwich - 01.jpg"
+  },
+  "R038": {
+    "cuisine": "Healthy",
+    "name": "Dosa Point 38",
+    "source_title": "File:Halloumi & Crispy Chickpeas Salad - No.16 2025-08-24.jpg"
+  },
+  "R046": {
+    "cuisine": "Healthy",
+    "name": "Royal Kitchen 46",
+    "source_title": "File:Humus-Chickpea-Salad.jpg"
+  },
+  "R054": {
+    "cuisine": "Healthy",
+    "name": "Tiffin Corner 54",
+    "source_title": "File:Kale & ChickPea Salad (8425128977).jpg"
+  },
+  "R057": {
+    "cuisine": "Healthy",
+    "name": "Tadka Co 57",
+    "source_title": "File:Colorful healthy Chickpea Salad.jpg"
+  },
+  "R062": {
+    "cuisine": "Healthy",
+    "name": "Dragon Point 62",
+    "source_title": "File:Hummus salad.jpg"
+  },
+  "R070": {
+    "cuisine": "Healthy",
+    "name": "Biryani Hub 70",
+    "source_title": "File:Chick pea salad (5045986717).jpg"
+  },
+  "R086": {
+    "cuisine": "Healthy",
+    "name": "Tadka Co 86",
+    "source_title": "File:Coronation chickpeas and potato salad.jpg"
+  },
+  "R094": {
+    "cuisine": "Healthy",
+    "name": "Spice House 94",
+    "source_title": "File:Cumin carrot salad (10600999603).jpg"
+  },
+  "R102": {
+    "cuisine": "Healthy",
+    "name": "Coastal Express 102",
+    "source_title": "File:Bean salad.jpg"
+  },
+  "R009": {
+    "cuisine": "North Indian",
+    "name": "Dragon Express 9",
+    "source_title": "File:Chicken makhani.jpg"
+  },
+  "R017": {
+    "cuisine": "North Indian",
+    "name": "Masala Kitchen 17",
+    "source_title": "File:Butter chicken rice bowl - chaiiwala 2024-02-10.jpg"
+  },
+  "R025": {
+    "cuisine": "North Indian",
+    "name": "Dosa Co 25",
+    "source_title": "File:Butter Chicken (2446546141).jpg"
+  },
+  "R033": {
+    "cuisine": "North Indian",
+    "name": "Tadka Express 33",
+    "source_title": "File:Butter Chicken, City Grill Kottayam.jpg"
+  },
+  "R041": {
+    "cuisine": "North Indian",
+    "name": "Dosa House 41",
+    "source_title": "File:Butter Chicken with Jeera Rice, Air Arabia, 2025 (02).jpg"
+  },
+  "R043": {
+    "cuisine": "North Indian",
+    "name": "Grill Co 43",
+    "source_title": "File:Butter Chicken with Jeera Rice, Air Arabia, 2025 (01).jpg"
+  },
+  "R049": {
+    "cuisine": "North Indian",
+    "name": "Chaat House 49",
+    "source_title": "File:Butter Chicken, rice, pita, cookie, and glass of water.jpg"
+  },
+  "R065": {
+    "cuisine": "North Indian",
+    "name": "Desi Darbar 65",
+    "source_title": "File:CreamyButterChicken.jpg"
+  },
+  "R073": {
+    "cuisine": "North Indian",
+    "name": "Tadka Cafe 73",
+    "source_title": "File:Butter naan and butter chicken.jpg"
+  },
+  "R078": {
+    "cuisine": "North Indian",
+    "name": "Tadka Junction 78",
+    "source_title": "File:Butter Chicken 0000x0000 0.jpg"
+  },
+  "R081": {
+    "cuisine": "North Indian",
+    "name": "Sweet Kitchen 81",
+    "source_title": "File:Butter chicken (6032497682).jpg"
+  },
+  "R089": {
+    "cuisine": "North Indian",
+    "name": "Spice Express 89",
+    "source_title": "File:Butter Chicken with Garlic Naan.jpg"
+  },
+  "R097": {
+    "cuisine": "North Indian",
+    "name": "Dosa Junction 97",
+    "source_title": "File:Butter chicken gravy.JPG"
+  },
+  "R105": {
+    "cuisine": "North Indian",
+    "name": "Spice Junction 105",
+    "source_title": "File:Aloo Paratha North Indian.jpg"
+  },
+  "R113": {
+    "cuisine": "North Indian",
+    "name": "Coastal Kitchen 113",
+    "source_title": "File:\"Amazing Aloo Paratha and Lovely Lassi\".jpg"
+  },
+  "R015": {
+    "cuisine": "Seafood",
+    "name": "Spice Kitchen 15",
+    "source_title": "File:Skaldjursplat\u00e5.jpg"
+  },
+  "R016": {
+    "cuisine": "Seafood",
+    "name": "Spice Kitchen 16",
+    "source_title": "File:Seafood platter in Paris.jpg"
+  },
+  "R022": {
+    "cuisine": "Seafood",
+    "name": "Tiffin Express 22",
+    "source_title": "File:Fried seafood platter in Italy.jpg"
+  },
+  "R024": {
+    "cuisine": "Seafood",
+    "name": "Urban Darbar 24",
+    "source_title": "File:Seafood platter - London, UK.jpg"
+  },
+  "R032": {
+    "cuisine": "Seafood",
+    "name": "Dosa Point 32",
+    "source_title": "File:Beer (2021-04-24) 12.jpg"
+  },
+  "R040": {
+    "cuisine": "Seafood",
+    "name": "Sweet Express 40",
+    "source_title": "File:Puerto Esp\u00edndola, La Palma, seafood platter.jpg"
+  },
+  "R048": {
+    "cuisine": "Seafood",
+    "name": "Chaat House 48",
+    "source_title": "File:Seafood Platter (15378039438).jpg"
+  },
+  "R056": {
+    "cuisine": "Seafood",
+    "name": "Tadka Cafe 56",
+    "source_title": "File:Seafood Platter and Crocodile Fat (26062571511).jpg"
+  },
+  "R072": {
+    "cuisine": "Seafood",
+    "name": "Biryani Cafe 72",
+    "source_title": "File:Seafood Platter and Crocodile Fat (26128911575).jpg"
+  },
+  "R080": {
+    "cuisine": "Seafood",
+    "name": "Sweet Point 80",
+    "source_title": "File:Four Selection of Seafood platter at Brasserie on the Eighth.jpg"
+  },
+  "R088": {
+    "cuisine": "Seafood",
+    "name": "Masala Express 88",
+    "source_title": "File:Platter of grilled seafood, Charco Azul, La Palma.jpg"
+  },
+  "R096": {
+    "cuisine": "Seafood",
+    "name": "Biryani Hub 96",
+    "source_title": "File:Platter of grilled fish and seafood, Puerto Esp\u00edndola, La Palma.jpg"
+  },
+  "R099": {
+    "cuisine": "Seafood",
+    "name": "Coastal Co 99",
+    "source_title": "File:Seafood platter at Trennerys Hotel on the Wild Coast (9261400916).jpg"
+  },
+  "R104": {
+    "cuisine": "Seafood",
+    "name": "Chaat Express 104",
+    "source_title": "File:Assiette de fruits de mer March\u00e9 des Capucins Bordeaux (3).jpg"
+  },
+  "R001": {
+    "cuisine": "South Indian",
+    "name": "Chaat Hub 1",
+    "source_title": "File:Masala dosa 01.jpg"
+  },
+  "R002": {
+    "cuisine": "South Indian",
+    "name": "Dosa Express 2",
+    "source_title": "File:Masala Dosa and Vada.jpg"
+  },
+  "R010": {
+    "cuisine": "South Indian",
+    "name": "Tiffin Hub 10",
+    "source_title": "File:Masala dosa from Varanasi.jpg"
+  },
+  "R018": {
+    "cuisine": "South Indian",
+    "name": "Masala Junction 18",
+    "source_title": "File:Masala Dosa in Banana Leaf with Chutney.jpg"
+  },
+  "R026": {
+    "cuisine": "South Indian",
+    "name": "Urban Co 26",
+    "source_title": "File:Masala Dosa from Kochi, Kerala, India -2069313.jpg"
+  },
+  "R029": {
+    "cuisine": "South Indian",
+    "name": "Tadka Junction 29",
+    "source_title": "File:Mushroom Masala Dosa.jpg"
+  },
+  "R034": {
+    "cuisine": "South Indian",
+    "name": "Chaat Darbar 34",
+    "source_title": "File:Masala Dosa (21872).jpg"
+  },
+  "R042": {
+    "cuisine": "South Indian",
+    "name": "Biryani Co 42",
+    "source_title": "File:Ghee Masala Dosa.jpg"
+  },
+  "R058": {
+    "cuisine": "South Indian",
+    "name": "Dosa Darbar 58",
+    "source_title": "File:Masala Dosa or Dosai.JPG"
+  },
+  "R064": {
+    "cuisine": "South Indian",
+    "name": "Spice House 64",
+    "source_title": "File:Masala dosa.jpg"
+  },
+  "R066": {
+    "cuisine": "South Indian",
+    "name": "Dragon Hub 66",
+    "source_title": "File:Dosa-chutney-sambhar.jpg"
+  },
+  "R071": {
+    "cuisine": "South Indian",
+    "name": "Tiffin Cafe 71",
+    "source_title": "File:Butter Dosa served with coconut chutney and sambhar.jpg"
+  },
+  "R074": {
+    "cuisine": "South Indian",
+    "name": "Desi Kitchen 74",
+    "source_title": "File:Masala dosa and chutney Vada.jpg"
+  },
+  "R082": {
+    "cuisine": "South Indian",
+    "name": "Green Hub 82",
+    "source_title": "File:Masala Dosa with Chutney, Dosa.jpg"
+  },
+  "R085": {
+    "cuisine": "South Indian",
+    "name": "Sweet Corner 85",
+    "source_title": "File:Dosa with chutney and sambar traditionally served in banana leaf.jpg"
+  },
+  "R090": {
+    "cuisine": "South Indian",
+    "name": "Tiffin Junction 90",
+    "source_title": "File:Dosa with chutney pickle.jpg"
+  },
+  "R098": {
+    "cuisine": "South Indian",
+    "name": "Dosa Junction 98",
+    "source_title": "File:Rava Dosa with Coconut Chutney.jpg"
+  },
+  "R114": {
+    "cuisine": "South Indian",
+    "name": "Coastal Point 114",
+    "source_title": "File:Dosa Sambar Chutney.jpg"
+  },
+  "R005": {
+    "cuisine": "Street Food",
+    "name": "Tadka Junction 5",
+    "source_title": "File:Samosa with tamarind chutney and tomato sauce.jpg"
+  },
+  "R008": {
+    "cuisine": "Street Food",
+    "name": "Dosa Cafe 8",
+    "source_title": "File:Samosa with chutney.jpg"
+  },
+  "R013": {
+    "cuisine": "Street Food",
+    "name": "Spice Junction 13",
+    "source_title": "File:Samosa with chutney and red milk.jpg"
+  },
+  "R021": {
+    "cuisine": "Street Food",
+    "name": "Dosa Cafe 21",
+    "source_title": "File:Pinwheel Samosa with Chutney.jpg"
+  },
+  "R037": {
+    "cuisine": "Street Food",
+    "name": "Urban Co 37",
+    "source_title": "File:Samosa with Cilantro Chutney, New Delhi.jpg"
+  },
+  "R045": {
+    "cuisine": "Street Food",
+    "name": "Chaat Corner 45",
+    "source_title": "File:Tea, samosa and mint chutney.JPG"
+  },
+  "R050": {
+    "cuisine": "Street Food",
+    "name": "Spice Point 50",
+    "source_title": "File:Indian snack called samosa served with sweet & sour ketchup and spicy chilly chutney.JPG"
+  },
+  "R053": {
+    "cuisine": "Street Food",
+    "name": "Dosa Cafe 53",
+    "source_title": "File:Samosa dish.jpg"
+  },
+  "R061": {
+    "cuisine": "Street Food",
+    "name": "Royal Darbar 61",
+    "source_title": "File:Samosa with tomato chutney.jpg"
+  },
+  "R069": {
+    "cuisine": "Street Food",
+    "name": "Dragon Kitchen 69",
+    "source_title": "File:Samosas and chutney 2009.jpg"
+  },
+  "R077": {
+    "cuisine": "Street Food",
+    "name": "Green Cafe 77",
+    "source_title": "File:Samosas and chutney.jpg"
+  },
+  "R093": {
+    "cuisine": "Street Food",
+    "name": "Biryani Express 93",
+    "source_title": "File:Samosa and chutney at Old Famous Jalebi Wala.jpg"
+  },
+  "R101": {
+    "cuisine": "Street Food",
+    "name": "Dosa Darbar 101",
+    "source_title": "File:Vegetable samosas with Major Grey's chutney.jpg"
+  },
+  "R109": {
+    "cuisine": "Street Food",
+    "name": "Urban Junction 109",
+    "source_title": "File:Samosas chutney Miami United States.jpg"
+  },
+  "R095": {
+    "cuisine": "Desserts",
+    "source_title": "File:Piece of chocolate cake on a white plate decorated with chocolate sauce.jpg"
+  },
+  "R110": {
+    "cuisine": "Healthy",
+    "source_title": "File:Chocolate Green Smoothie Bowl.jpg"
+  },
+  "R112": {
+    "cuisine": "Seafood",
+    "source_title": "File:Grilled plated salmon fillet (cropped).jpg"
+  }
+}

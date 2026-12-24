@@ -31,7 +31,7 @@ import { GroupOrderView } from './components/GroupOrderView';
 import { OrdersView } from './components/OrdersView';
 import { ProfileModal } from './components/ProfileModal';
 import { SecurityView } from './components/SecurityView';
-import { getCuisineTheme, getDishImage } from './cuisine';
+import { getDishImage, getRestaurantImage } from './cuisine';
 import type {
   CartState,
   CatalogMeta,
@@ -1106,9 +1106,7 @@ export default function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {popular.map((r) => {
-                  const img = r.sample_dishes?.[0]
-                    ? getDishImage(r.sample_dishes[0].name, r.cuisine)
-                    : getCuisineTheme(r.cuisine).image;
+                  const img = getRestaurantImage(r.id, r.cuisine);
                   return (
                     <article
                       key={r.id}

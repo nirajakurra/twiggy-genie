@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Clock, Flame, Plus, Search, ShieldAlert, Star, Users, UtensilsCrossed, X } from 'lucide-react';
 import { api } from '../api';
-import { getCuisineTheme, getDishImage, priceBandLabel } from '../cuisine';
+import { getDishImage, getRestaurantImage, priceBandLabel } from '../cuisine';
 import type { CartState, CatalogMeta, MenuResponse, RestaurantCard, UserProfile } from '../types';
 
 interface Props {
@@ -238,9 +238,7 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {restaurants.map((r) => {
-            const heroImg = r.sample_dishes?.[0]
-              ? getDishImage(r.sample_dishes[0].name, r.cuisine)
-              : getCuisineTheme(r.cuisine).image;
+            const heroImg = getRestaurantImage(r.id, r.cuisine);
             return (
               <article
                 key={r.id}
@@ -305,11 +303,7 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
               <>
                 <div className="relative h-56 shrink-0 overflow-hidden bg-swiggy-500">
                   <img
-                    src={
-                      selectedMenu.menu[0]
-                        ? getDishImage(selectedMenu.menu[0].name, selectedMenu.restaurant.cuisine)
-                        : getCuisineTheme(selectedMenu.restaurant.cuisine).image
-                    }
+                    src={getRestaurantImage(selectedMenu.restaurant.id, selectedMenu.restaurant.cuisine)}
                     alt={selectedMenu.restaurant.name}
                     className="w-full h-full object-cover opacity-85"
                   />
