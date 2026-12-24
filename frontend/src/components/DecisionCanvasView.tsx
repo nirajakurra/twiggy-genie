@@ -196,7 +196,7 @@ export function DecisionCanvasView({ user, meta, onCartUpdated, onAskGenie }: Pr
                 <button
                   key={p}
                   onClick={() => setMaxPrice(p)}
-                  className={`px-3.5 py-1.5 text-xs font-extrabold transition rounded-full ${
+                  className={`px-2.5 py-1.5 text-[11px] font-extrabold transition rounded-full whitespace-nowrap ${
                     maxPrice === p ? 'clay-btn-orange' : 'clay-chip text-ink/80 hover:text-swiggy-600'
                   }`}
                 >
@@ -215,7 +215,7 @@ export function DecisionCanvasView({ user, meta, onCartUpdated, onAskGenie }: Pr
                 <button
                   key={m}
                   onClick={() => setMaxEta(m)}
-                  className={`px-3.5 py-1.5 text-xs font-extrabold transition rounded-full ${
+                  className={`px-2.5 py-1.5 text-[11px] font-extrabold transition rounded-full whitespace-nowrap ${
                     maxEta === m ? 'clay-btn-mint' : 'clay-chip text-ink/80 hover:text-mint-600'
                   }`}
                 >
@@ -234,7 +234,7 @@ export function DecisionCanvasView({ user, meta, onCartUpdated, onAskGenie }: Pr
                 <button
                   key={s.id}
                   onClick={() => setSpiceId(s.id)}
-                  className={`px-3.5 py-1.5 text-xs font-extrabold transition rounded-full ${
+                  className={`px-3 py-1.5 text-[11px] font-extrabold transition rounded-full whitespace-nowrap ${
                     spiceId === s.id ? 'clay-btn-dark' : 'clay-chip text-ink/80 hover:text-ink'
                   }`}
                 >

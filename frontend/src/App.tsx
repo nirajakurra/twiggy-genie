@@ -600,6 +600,9 @@ export default function App() {
                         await api.logout();
                         setStoredToken(null);
                         setUser(null);
+                        setLiveTrace([]);
+                        setMessages([]);
+                        setConversationId(null);
                         setMenuOpen(false);
                       }}
                       className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-rose-50 text-rose-600 font-bold flex items-center gap-2 mt-1"
@@ -698,7 +701,7 @@ export default function App() {
                   )}
                   {messages.length > 0 && (
                     <button
-                      onClick={() => { setMessages([]); setConversationId(null); }}
+                      onClick={() => { setMessages([]); setConversationId(null); setLiveTrace([]); }}
                       className="clay-chip px-3.5 py-1.5 text-xs font-bold text-ink"
                     >
                       + New chat
@@ -808,7 +811,7 @@ export default function App() {
                                 )}
                               </div>
 
-                              {m.content.includes('Order Preview') && cartPrimaryDish && (
+                              {(m.content.includes('Order Preview') || m.tool_calls.some((tc) => tc.tool === 'preview_order' && tc.ok !== false)) && cart && cart.item_count > 0 && cartPrimaryDish && (
                                 <div className="mt-2 clay-card-sm p-4 flex flex-col sm:flex-row items-center gap-4">
                                   <img
                                     src={getDishImage(cartPrimaryDish.name)}
@@ -936,13 +939,23 @@ export default function App() {
                       <div className="font-mono text-[10px] text-muted">Streamable HTTP · /mcp</div>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setShowMcpSnippet((v) => !v)}
-                    className="clay-chip px-2.5 py-1 text-[10.5px] font-bold text-ink flex items-center gap-1"
-                  >
-                    <Code2 className="w-3 h-3 text-swiggy-500" />
-                    {showMcpSnippet ? 'Hide JSON' : 'Config'}
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {liveTrace.length > 0 && (
+                      <button
+                        onClick={() => setLiveTrace([])}
+                        className="clay-chip px-2.5 py-1 text-[10.5px] font-bold text-muted hover:text-ink"
+                      >
+                        Clear
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setShowMcpSnippet((v) => !v)}
+                      className="clay-chip px-2.5 py-1 text-[10.5px] font-bold text-ink flex items-center gap-1"
+                    >
+                      <Code2 className="w-3 h-3 text-swiggy-500" />
+                      {showMcpSnippet ? 'Hide JSON' : 'Config'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Collapsible Claude Desktop / Cursor MCP Config */}

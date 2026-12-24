@@ -13,7 +13,7 @@ export function SecurityView() {
     flagged_injections: number;
     total_restaurants: number;
     total_dishes: number;
-    recent_security_events: { trace_id: string; source: string; event_type: string; severity: string; created_at: string }[];
+    recent_security_events: { trace_id: string; source: string; event_type: string; severity: string; details?: Record<string, unknown>; created_at: string }[];
   } | null>(null);
 
   const loadMetrics = () => api.getMetrics().then(setMetrics).catch(() => {});
@@ -177,21 +177,41 @@ export function SecurityView() {
         </section>
 
         <section className="lg:col-span-5 clay-card p-6 space-y-4">
-          <h2 className="font-serif text-2xl font-medium text-ink">Audit Log</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-serif text-2xl font-medium text-ink">Audit Log</h2>
+            <span className="text-[10.5px] font-bold text-muted">Grouped by event</span>
+          </div>
           <div className="space-y-2.5 max-h-[450px] overflow-y-auto soft-scroll pr-1">
-            {(metrics?.recent_security_events || []).map((e, i) => (
-              <div key={i} className="clay-inset p-3.5 flex items-center justify-between gap-3 text-xs">
-                <div className="min-w-0">
-                  <div className="font-mono font-bold text-ink truncate">{e.event_type}</div>
-                  <div className="text-muted font-mono text-[10.5px]">{e.trace_id} · {e.source}</div>
+            {(() => {
+              const events = metrics?.recent_security_events || [];
+              const grouped: { event_type: string; severity: string; source: string; label: string; count: number; trace_id: string }[] = [];
+              for (const e of events) {
+                const det = e.details || {};
+                const extra = String(det.restaurant_name || det.restaurant_id || det.dish_id || '').trim();
+                const key = `${e.event_type}|${e.severity}|${extra}`;
+                const existing = grouped.find((g) => `${g.event_type}|${g.severity}|${g.label}` === key);
+                if (existing) existing.count += 1;
+                else grouped.push({ event_type: e.event_type, severity: e.severity, source: e.source, label: extra, count: 1, trace_id: e.trace_id });
+              }
+              return grouped.map((g, i) => (
+                <div key={i} className="clay-inset p-3.5 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-mono font-bold text-ink truncate">
+                      {g.event_type}
+                      {g.count > 1 && <span className="ml-1.5 text-[10px] font-sans font-extrabold bg-black/5 text-ink px-1.5 py-0.5 rounded-full">×{g.count}</span>}
+                    </div>
+                    <div className="text-muted font-mono text-[10.5px] truncate">
+                      {g.label ? `${g.label} · ` : ''}{g.trace_id} · {g.source}
+                    </div>
+                  </div>
+                  <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full shrink-0 ${
+                    g.severity === 'block' ? 'bg-rose-100 text-rose-700' : 'bg-swiggy-100 text-swiggy-700'
+                  }`}>
+                    {g.severity}
+                  </span>
                 </div>
-                <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full shrink-0 ${
-                  e.severity === 'block' ? 'bg-rose-100 text-rose-700' : 'bg-swiggy-100 text-swiggy-700'
-                }`}>
-                  {e.severity}
-                </span>
-              </div>
-            ))}
+              ));
+            })()}
           </div>
         </section>
       </div>

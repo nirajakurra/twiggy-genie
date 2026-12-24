@@ -203,11 +203,35 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
           ))}
         </div>
       ) : restaurants.length === 0 ? (
-        <div className="clay-card py-20 text-center space-y-4">
-          <p className="font-bold text-ink">No matching kitchens found.</p>
-          <button onClick={() => { setCuisine('All'); setQuery(''); setVegOnly(false); setOpenOnly(false); }} className="clay-btn-orange px-6 py-2.5 text-xs font-bold">
-            Reset filters
-          </button>
+        <div className="clay-card py-16 px-6 text-center space-y-4">
+          <div className="space-y-1">
+            <p className="font-extrabold text-lg text-ink">
+              {cuisine !== 'All' && city !== 'All Cities'
+                ? `No ${cuisine} kitchens in ${city}.`
+                : 'No matching kitchens found.'}
+            </p>
+            <p className="text-xs text-muted">
+              {cuisine !== 'All' && city !== 'All Cities'
+                ? `Other cities in Twiggy's 120-restaurant dataset serve ${cuisine}!`
+                : 'Try loosening your search or filters.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3">
+            {cuisine !== 'All' && city !== 'All Cities' && (
+              <button
+                onClick={() => setCity('All Cities')}
+                className="clay-btn-orange px-6 py-2.5 text-xs font-extrabold"
+              >
+                Show {cuisine} in All Cities →
+              </button>
+            )}
+            <button
+              onClick={() => { setCuisine('All'); setQuery(''); setVegOnly(false); setOpenOnly(false); }}
+              className="clay-chip px-6 py-2.5 text-xs font-bold text-ink"
+            >
+              Reset filters
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -256,7 +280,10 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                     <span>From ₹{r.min_dish_price}</span>
                   </div>
                   <div className="text-xs text-muted truncate">
-                    <span className="text-mint-600 font-semibold">{r.matching_safe_dishes} safe</span> · {r.distance_km} km away
+                    <span className="text-mint-600 font-semibold">{r.matching_safe_dishes} safe</span>
+                    {city === 'All Cities'
+                      ? <> · <span>In {r.city}</span></>
+                      : <> · <span>{r.distance_km} km away</span></>}
                   </div>
                 </div>
               </article>
