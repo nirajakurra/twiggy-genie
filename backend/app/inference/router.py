@@ -21,8 +21,10 @@ from app.core.config import get_settings
 
 # Approximate USD per 1M tokens (for transparent eval cost reporting)
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "gemini-3-flash-preview": (0.15, 0.60),
     "gemini-3.8-flash": (0.15, 0.60),
     "gemini-3.5-flash": (0.15, 0.60),
+    "gemini-3.5-flash-lite": (0.075, 0.30),
     "gemini-3.1-flash-lite": (0.075, 0.30),
     "gemini-2.5-flash": (0.15, 0.60),
     "llama-3.3-70b-versatile": (0.59, 0.79),
@@ -55,10 +57,12 @@ def get_configured_providers() -> list[ProviderSpec]:
     providers: list[ProviderSpec] = []
     if s.gemini_api_key.strip():
         key = s.gemini_api_key.strip()
-        primary = s.gemini_model.strip() or "gemini-3.8-flash"
-        # Latest flagship Gemini 3.x cascade: highest model first, auto-failover if 429/503/timeout
+        primary = s.gemini_model.strip() or "gemini-3-flash-preview"
+        # Top working Gemini 3.x cascade: full non-lite Gemini 3 Flash first,
+        # then ultra-fast 3.5-flash-lite, then 3.1-flash-lite. (Override GEMINI_MODEL
+        # in .env to gemini-3.8-flash / gemini-pro-latest if using a billed tier.)
         chain = [primary]
-        for fallback_model in ("gemini-3.5-flash", "gemini-3.1-flash-lite"):
+        for fallback_model in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
             if fallback_model not in chain:
                 chain.append(fallback_model)
         for idx, model_name in enumerate(chain):

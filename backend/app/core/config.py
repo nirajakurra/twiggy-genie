@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # Inference Router LLM providers (all optional; falls back gracefully)
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3-flash-preview"
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     openrouter_api_key: str = ""
