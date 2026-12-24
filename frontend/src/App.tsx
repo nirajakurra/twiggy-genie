@@ -147,9 +147,13 @@ export default function App() {
   const [ttsOn, setTtsOn] = useState(false);
   const recRef = useRef<any>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const themeMenuRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const navigate = (next: Tab) => {
     setGroupCode(null);
+    setThemeOpen(false);
+    setMenuOpen(false);
     setTab(next);
     setNotice('');
     window.location.hash = next;
@@ -158,6 +162,8 @@ export default function App() {
 
   const openGroupOrder = (code: string) => {
     const clean = code.toUpperCase();
+    setThemeOpen(false);
+    setMenuOpen(false);
     setGroupCode(clean);
     setNotice('');
     window.location.hash = `group/${clean}`;
@@ -173,7 +179,18 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('twiggy_theme', theme);
+    const metaTag = document.querySelector('meta[name="color-scheme"]');
+    if (metaTag) metaTag.setAttribute('content', theme === 'dark' ? 'dark' : 'light');
   }, [theme]);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) setThemeOpen(false);
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -495,7 +512,7 @@ export default function App() {
 
           <div className="flex items-center gap-2 shrink-0">
             {/* Instant Theme Switcher */}
-            <div className="relative">
+            <div className="relative" ref={themeMenuRef}>
               <button
                 onClick={() => { setThemeOpen((v) => !v); setMenuOpen(false); }}
                 aria-label="Change theme"
@@ -505,33 +522,36 @@ export default function App() {
                 <Palette className="w-4 h-4" />
               </button>
               {themeOpen && (
-                <div className="absolute right-0 mt-3 w-56 clay-card p-2.5 text-xs z-50 space-y-1">
-                  <div className="px-2.5 py-1.5 font-extrabold text-[11px] uppercase tracking-wider text-muted">
-                    Theme
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setThemeOpen(false)} aria-hidden="true" />
+                  <div className="absolute right-0 mt-3 w-64 clay-card p-2.5 text-xs z-50 space-y-1">
+                    <div className="px-2.5 py-1.5 font-extrabold text-[11px] uppercase tracking-wider text-muted">
+                      Theme
+                    </div>
+                    {THEMES.map((t) => {
+                      const active = theme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          onClick={() => { setTheme(t.id); setThemeOpen(false); }}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-2xl text-left transition ${
+                            active ? 'bg-swiggy-50 text-swiggy-700 font-extrabold' : 'hover:bg-black/5 text-ink font-semibold'
+                          }`}
+                        >
+                          <span
+                            className="w-5 h-5 rounded-full shrink-0 border-2 border-neutral-300 shadow-sm"
+                            style={{ backgroundColor: t.swatch }}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="leading-tight">{t.label}</div>
+                            <div className="text-[10.5px] text-muted font-normal">{t.desc}</div>
+                          </div>
+                          {active && <Check className="w-3.5 h-3.5 text-swiggy-500 shrink-0" />}
+                        </button>
+                      );
+                    })}
                   </div>
-                  {THEMES.map((t) => {
-                    const active = theme === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        onClick={() => { setTheme(t.id); setThemeOpen(false); }}
-                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-2xl text-left transition ${
-                          active ? 'bg-swiggy-50 text-swiggy-700 font-extrabold' : 'hover:bg-black/5 text-ink font-semibold'
-                        }`}
-                      >
-                        <span
-                          className="w-5 h-5 rounded-full shrink-0 border border-black/15 shadow-sm"
-                          style={{ background: t.swatch }}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="leading-tight">{t.label}</div>
-                          <div className="text-[10px] text-muted font-normal truncate">{t.desc}</div>
-                        </div>
-                        {active && <Check className="w-3.5 h-3.5 text-swiggy-500 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
+                </>
               )}
             </div>
 
@@ -548,43 +568,46 @@ export default function App() {
               )}
             </button>
 
-            <div className="relative">
+            <div className="relative" ref={userMenuRef}>
               <button
-                onClick={() => setMenuOpen((v) => !v)}
+                onClick={() => { setMenuOpen((v) => !v); setThemeOpen(false); }}
                 aria-label="User menu"
                 className="clay-chip w-10 h-10 text-sm font-extrabold text-swiggy-600 flex items-center justify-center"
               >
                 {firstName[0]?.toUpperCase()}
               </button>
               {menuOpen && (
-                <div className="absolute right-0 mt-3 w-64 clay-card p-2.5 text-xs z-50">
-                  <div className="px-3 py-2.5 rounded-2xl clay-inset mb-2">
-                    <div className="font-extrabold text-ink text-sm">{user.name}</div>
-                    <div className="text-muted capitalize mt-0.5">
-                      {user.diet} · {user.city} · ₹{user.budget}
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+                  <div className="absolute right-0 mt-3 w-64 clay-card p-2.5 text-xs z-50">
+                    <div className="px-3 py-2.5 rounded-2xl clay-inset mb-2">
+                      <div className="font-extrabold text-ink text-sm">{user.name}</div>
+                      <div className="text-muted capitalize mt-0.5">
+                        {user.diet} · {user.city} · ₹{user.budget}
+                      </div>
                     </div>
+                    <button onClick={() => { setMenuOpen(false); setShowProfile(true); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink">
+                      Preferences &amp; address
+                    </button>
+                    <button onClick={() => { setMenuOpen(false); navigate('orders'); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink md:hidden">
+                      Orders
+                    </button>
+                    <button onClick={() => { setMenuOpen(false); navigate('safety'); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink md:hidden">
+                      Safety center
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await api.logout();
+                        setStoredToken(null);
+                        setUser(null);
+                        setMenuOpen(false);
+                      }}
+                      className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-rose-50 text-rose-600 font-bold flex items-center gap-2 mt-1"
+                    >
+                      <LogOut className="w-3.5 h-3.5" /> Sign out
+                    </button>
                   </div>
-                  <button onClick={() => { setMenuOpen(false); setShowProfile(true); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink">
-                    Preferences &amp; address
-                  </button>
-                  <button onClick={() => { setMenuOpen(false); navigate('orders'); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink md:hidden">
-                    Orders
-                  </button>
-                  <button onClick={() => { setMenuOpen(false); navigate('safety'); }} className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-swiggy-50 font-semibold text-ink md:hidden">
-                    Safety center
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await api.logout();
-                      setStoredToken(null);
-                      setUser(null);
-                      setMenuOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-rose-50 text-rose-600 font-bold flex items-center gap-2 mt-1"
-                  >
-                    <LogOut className="w-3.5 h-3.5" /> Sign out
-                  </button>
-                </div>
+                </>
               )}
             </div>
           </div>

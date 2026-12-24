@@ -23,7 +23,7 @@ interface Props {
 export function DecisionCanvasView({ user, meta, onCartUpdated, onAskGenie }: Props) {
   const [city, setCity] = useState(user.city);
   const [maxPrice, setMaxPrice] = useState(400);
-  const [maxEta, setMaxEta] = useState(35);
+  const [maxEta, setMaxEta] = useState(30);
   const [spiceId, setSpiceId] = useState<'any' | 'mild' | 'med' | 'hot'>('any');
   const [data, setData] = useState<CanvasAnalysis | null>(null);
   const [selected, setSelected] = useState<CanvasDishPoint | null>(null);

@@ -82,11 +82,13 @@ const KNOWN_DISH_SLUGS = new Set([
 ]);
 
 /** Returns the exact dish photo matching the recipe name (stripping variant suffixes). */
+export const DISH_IMAGE_VERSION = 'v2';
+
 export function getDishImage(dishName: string, cuisine = ''): string {
   const base = (dishName || '').split(' (')[0].trim().toLowerCase();
   const slug = base.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   if (KNOWN_DISH_SLUGS.has(slug)) {
-    return `/images/dishes/${slug}.jpg`;
+    return `/images/dishes/${slug}.jpg?${DISH_IMAGE_VERSION}`;
   }
   return getCuisineTheme(cuisine).image;
 }
