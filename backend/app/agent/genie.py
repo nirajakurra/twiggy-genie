@@ -154,19 +154,25 @@ def _get_or_create_conversation(db: Session, user: User, conversation_id: str | 
 # =====================================================================
 
 def _extract_budget(text: str) -> int | None:
-    m = re.search(r"(?:under|below|max|budget|upto|up to|₹|rs\.?)\s*(\d{2,5})", text, re.IGNORECASE)
+    m = re.search(
+        r"(?:under|below|max|budget|upto|up to|₹|rs\.?)\s*(\d{2,5})(?!\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|km|star|stars)\b)",
+        text,
+        re.IGNORECASE,
+    )
     return int(m.group(1)) if m else None
 
 
 def _extract_eta(text: str) -> int | None:
-    m = re.search(r"(?:in|within|under)\s*(\d{1,3})\s*(?:min|mins|minutes)", text, re.IGNORECASE)
+    m = re.search(r"(?:in|within|under|below|max|less than)\s*(\d{1,3})\s*(?:min|mins|minutes|m)\b", text, re.IGNORECASE)
     return int(m.group(1)) if m else None
 
 
 def _extract_quantity(text: str) -> int:
     word_map = {"one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3, "four": 4, "char": 4, "five": 5, "ten": 10}
-    m = re.search(r"\b(\d{1,2})\b", text)
-    if m and int(m.group(1)) <= 50 and "30" not in m.group(1) and int(m.group(1)) < 25:
+    cleaned = re.sub(r"\b\d{1,3}\s*(?:min|mins|minutes|m|hr|hrs|hour|hours|km)\b", " ", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(?:under|below|max|budget|₹|rs\.?)\s*\d+", " ", cleaned, flags=re.IGNORECASE)
+    m = re.search(r"\b(\d{1,2})\b", cleaned)
+    if m and 1 <= int(m.group(1)) <= 50:
         return int(m.group(1))
     for w, n in word_map.items():
         if re.search(rf"\b(?:for|make it|order)\s+{w}\b", text, re.IGNORECASE) or text.strip().lower() == f"make it {w}":
@@ -330,6 +336,8 @@ def _run_deterministic_turn(
         )
 
     search_args: dict[str, Any] = {"city": user.city, "limit": 20}
+    if re.search(r"\b(veg|vegetarian)\b", t_lower) and not re.search(r"\bnon[\s-]?veg\b", t_lower):
+        search_args["veg_only"] = True
     if query:
         search_args["query"] = query
     if cuisine:
