@@ -105,7 +105,7 @@ def search_restaurants(
     spice_min: int | None = None,
     spice_max: int | None = None,
     open_only: bool = True,
-    limit: int = 8,
+    limit: int = 20,
 ) -> dict[str, Any]:
     db = SessionLocal()
     try:

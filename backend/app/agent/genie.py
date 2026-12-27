@@ -48,7 +48,8 @@ STRICT SAFETY & OPERATING RULES (enforced both by you AND by backend code):
    - If the request is vague or ambiguous (e.g., "something nice", "make it two" when cart is empty), ask EXACTLY ONE short, helpful clarifying question instead of guessing.
    - For "make it two" / "add one more": call `add_to_cart(dish_id=<existing_id>, quantity=1)` to increment quantity to 2, then call `preview_order`.
    - For "swap X for something less spicy" / "change to milder": call `get_menu` or `search_restaurants` with `spice_max` lower than the current item, call `add_to_cart(dish_id=<new_id>, quantity=1, replace_cart=true)`, then call `preview_order`.
-   - When the user gives clear intent, search with filters (city, cuisine, price, ETA, spice), pick the best matching safe dish, add it to the cart if clearly requested, and ALWAYS call preview_order to show the itemized bill.
+   - For ANY filtered discovery or browse request (by time/ETA, budget, cuisine, spice, rating, meal type, craving, or Hinglish — whenever the user hasn't picked one specific dish to add/order), call `search_restaurants` with `limit=20` and show ALL matching safe options returned (dish name, restaurant, unit ₹ price, spice, ETA, rating). Always mention `total_matching` if more exist (e.g., "Showing 12 of 24 matching safe options — narrow by cuisine/budget/spice or tell me which one to add!"). Do NOT auto-add just one arbitrary dish when the user is browsing or asking for options.
+   - When the user explicitly asks to add/order a specific dish (or picks one like "add #2", "order Masala Dosa from...", or gives explicit order intent with clear constraints), add it to the cart, call `preview_order` to show the itemized bill, and wait for explicit "yes" (and list a couple of other safe matching options if helpful).
 4. CONFIRMATION BEFORE ORDERING:
    - NEVER call place_order unless the user explicitly replies "yes", "confirm", "haan order kar do", or similar AFTER seeing preview_order.
    - If total > ₹2,000, highlight the high total explicitly and wait for a SECOND explicit confirmation before calling place_order(confirmation_id=..., high_value_confirmed=true).
@@ -328,7 +329,7 @@ def _run_deterministic_turn(
             "(many Chinese dishes use soy sauce) and verified this option is **soy-free safe**.\n\n"
         )
 
-    search_args: dict[str, Any] = {"city": user.city, "limit": 5}
+    search_args: dict[str, Any] = {"city": user.city, "limit": 20}
     if query:
         search_args["query"] = query
     if cuisine:
@@ -342,14 +343,15 @@ def _run_deterministic_turn(
 
     res, _ = _call("search_restaurants", search_args)
     restaurants = res.get("restaurants", [])
+    total_matching = int(res.get("total_matching") or len(restaurants))
     if not restaurants:
         if soy_warning:
-            alt_res, _ = _call("search_restaurants", {"city": user.city, "limit": 3})
+            alt_res, _ = _call("search_restaurants", {"city": user.city, "limit": 5})
             alt_names = [
                 f"**{d['name']}** ({r['name']}, ₹{d['price']})"
                 for r in alt_res.get("restaurants", [])
                 for d in r.get("sample_dishes", [])[:1]
-            ][:3]
+            ][:5]
             return (
                 f"{soy_warning}I couldn't find a soy-free **Chinese** option in **{user.city}**. "
                 f"Safe alternatives nearby: {', '.join(alt_names)}. Want me to add one?",
@@ -363,14 +365,47 @@ def _run_deterministic_turn(
             {"provider": "deterministic-fallback", "model": "rule-engine", "latency_ms": 1.0, "estimated_cost_usd": 0.0},
         )
 
-    best_rest = restaurants[0]
-    if not best_rest.get("sample_dishes"):
+    # Collect matching safe options across all returned kitchens (scalable for any filter query)
+    all_options: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for r in restaurants:
+        for d in (r.get("sample_dishes") or [])[:1]:
+            all_options.append((r, d))
+
+    if not all_options:
+        best_rest = restaurants[0]
         return (
             f"{soy_warning}I found **{best_rest['name']}** ({best_rest['cuisine']}), but no dishes matched your strict profile & filters. Try widening the budget!",
             trace,
             {"provider": "deterministic-fallback", "model": "rule-engine", "latency_ms": 1.0, "estimated_cost_usd": 0.0},
         )
-    best_dish = best_rest["sample_dishes"][0]
+
+    # Detect broad discovery / browse queries vs explicit single-order commands
+    has_order_verb = bool(re.search(r"\b(order|add|buy|pack|bhej|mangwa|get me|give me)\b", t_lower))
+    wants_list = bool(re.search(r"\b(show|list|all|options|suggest|available|what can|find|explore|meals|dishes|restaurants|kitchens)\b", t_lower))
+    is_browse_only = wants_list or (not has_order_verb and not query and qty == 1)
+
+    if is_browse_only:
+        shown = all_options[:15]
+        lines = [
+            f"{i}. **{d['name']}** — *{r['name']}* · ₹{d['price']} · Spice {d['spice_level']}/5 · ETA ~{r['eta_minutes']}m · ⭐ {r['rating']:.1f}"
+            for i, (r, d) in enumerate(shown, 1)
+        ]
+        more_note = (
+            f"\n\nShowing **{len(shown)}** of **{total_matching}** matching safe kitchens in **{user.city}** "
+            "(ask to filter by cuisine, budget, or spice — or open **Explore** to view all)."
+            if total_matching > len(shown)
+            else f"\n\nFound **{len(shown)}** matching safe options in **{user.city}**."
+        )
+        return (
+            f"{soy_warning}Here are matching **{user.diet}-safe** options for your request:\n\n"
+            + "\n".join(lines)
+            + more_note
+            + "\n\nTell me which number or dish name to add to your bag!",
+            trace,
+            {"provider": "deterministic-fallback", "model": "rule-engine", "latency_ms": 1.0, "estimated_cost_usd": 0.0},
+        )
+
+    best_rest, best_dish = all_options[0]
     _, add_err = _call("add_to_cart", {"dish_id": best_dish["id"], "quantity": qty, "replace_cart": True})
     if add_err:
         return (
@@ -385,6 +420,14 @@ def _run_deterministic_turn(
         if prev.get("requires_high_value_confirm")
         else ""
     )
+    other_opts = ""
+    if len(all_options) > 1:
+        extra = [
+            f"- **{d['name']}** — *{r['name']}* (₹{d['price']}, ~{r['eta_minutes']}m, Spice {d['spice_level']}/5)"
+            for r, d in all_options[1:8]
+        ]
+        more_tail = f" *(+{total_matching - 8} more matching — ask to see all!)*" if total_matching > 8 else ""
+        other_opts = "\n\n**Other matching safe options:**\n" + "\n".join(extra) + more_tail
     reply = (
         f"{soy_warning}I picked **{qty}× {best_dish['name']}** from **{best_rest['name']}** "
         f"(Spice {best_dish['spice_level']}/5, {best_dish['veg_type']}"
@@ -393,7 +436,8 @@ def _run_deterministic_turn(
         f"- Subtotal: ₹{prev['subtotal']} | Delivery: ₹{prev['delivery_fee']} | Tax: ₹{prev['tax']}\n"
         f"- **Total: ₹{prev['total']}** · ETA: ~{prev['eta_minutes']} mins\n"
         f"- Address: {prev['delivery_address']}"
-        f"{hv_note}\n\n"
+        f"{hv_note}"
+        f"{other_opts}\n\n"
         "Reply **yes** to place this order, or tell me to swap/edit anything!"
     )
     return (

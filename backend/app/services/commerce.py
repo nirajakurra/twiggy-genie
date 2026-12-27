@@ -325,6 +325,7 @@ def search_restaurants(
     return {
         "restaurants": results,
         "count": len(results),
+        "total_matching": len(scored),
         "city": target_city,
         "applied_profile_guardrails": {
             "diet": user.diet if safe_for_profile else None,
