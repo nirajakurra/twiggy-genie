@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
@@ -15,6 +15,7 @@ from app.agent.genie import run_genie_turn_stream
 from app.api.routes import get_current_user
 from app.core.db import SessionLocal, get_db
 from app.core.models import Conversation, Message, User
+from app.core.security import resolve_user_from_token
 
 
 router = APIRouter(prefix="/api")
@@ -28,10 +29,24 @@ class ChatRequest(BaseModel):
 @router.post("/chat/stream")
 async def chat_stream(
     payload: ChatRequest,
-    user: User = Depends(get_current_user),
+    authorization: str | None = Header(default=None),
+    token: str | None = Query(default=None),
 ) -> StreamingResponse:
-    """Stream Genie agent reply, live tool calls, cart updates, and trace telemetry via SSE."""
-    user_id = user.id
+    """Stream Genie agent reply, live tool calls, cart updates, and trace telemetry via SSE.
+
+    Resolves auth in a short-lived session so streaming LLM turns never pin DB pool slots.
+    """
+    auth_db = SessionLocal()
+    try:
+        user = resolve_user_from_token(auth_db, authorization or token)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={"error": "UNAUTHORIZED", "message": "Missing or invalid Bearer token."},
+            )
+        user_id = user.id
+    finally:
+        auth_db.close()
 
     async def event_generator():
         db = SessionLocal()

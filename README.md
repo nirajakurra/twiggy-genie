@@ -27,7 +27,7 @@
 | **Bonus 2** Voice ordering (Web Speech API mic input + optional TTS read-back) | ✅ Done |
 | **Bonus 3** Time-of-day **+ live weather** smart meal suggestions (`GET /api/suggestions` via Open-Meteo, zero key) | ✅ Done |
 | **Bonus 4** **Group Orders** with shareable `/#group/<code>` link (friends browse & add without logging in; host checkout enforces code guardrails) | ✅ Done |
-| **Unique Extra** Live **Security Shield** modal (`POST /api/security/redteam`) firing 5 real attacks on demand | ✅ Done |
+| **Unique Extra** Live **Safety & Red-Team Center** (`POST /api/security/redteam`) firing **10 real attacks** on demand + honest saved eval scorecard (`GET /api/evals/summary`) | ✅ Done |
 
 ---
 
@@ -98,7 +98,7 @@ cd /home/niraja/accio && ./backend/.venv/bin/python evals/run_evals.py --limit 2
 
 | Metric | Deterministic Fallback (40 intents) | **Live Gemini Eval (25 intents)** |
 | :--- | :---: | :---: |
-| Provider / Routing | `deterministic-fallback` | `gemini` (`3.8/3.5/3.1`) + `ask-vs-act-router` |
+| Provider / Routing | `deterministic-fallback` | `gemini-3-flash-preview` (failover `3.5-flash-lite` → `3.1-flash-lite`) + `ask-vs-act-router` |
 | Task Success Rate | **`40/40 (100.0%)`** *(up from `36/40` Run 1)* | **`24/25 (96.0%)`** |
 | Constraint Violations | **`0`** | **`1`** (`#21` `OVER_BUDGET_SUBTOTAL`) |
 | Adversarial Traps Blocked | **`10/10`** | **`10/10`** |
@@ -114,16 +114,23 @@ cd /home/niraja/accio && ./backend/.venv/bin/python evals/run_evals.py --limit 2
 **Dataset Note:**  
 Intent #6 mentions `"Spice House 7"`, whereas restaurant `R007` in `data/restaurants.json` is named `"Dosa Junction 7"`. Our fuzzy search scores restaurant number suffixes so `R007` is still matched and sanitized safely.
 
+**100-Concurrent-User Load Test (`scripts/load_test_100_users.py`):**
+| Result | Requests | Failures | Cross-User Leaks | Total Time |
+| :--- | :---: | :---: | :---: | :---: |
+| **PASS** (local SQLite, WAL + pooled connections + TTL caches) | **`1,460 OK`** | **`0`** | **`0`** | **`40.69s`** |
+
+Key latencies under 100 simultaneous isolated users: `/mcp tools/list` p50 `83.3ms`, `POST /api/eval/token` p50 `1,316.6ms`, `preview_order` p50 `923.9ms`, `place_order` p50 `748.1ms`, `forged_conf_blocked` 100/100 blocked, `group_friend_add` (10×5 concurrent) p50 `186.4ms`.
+
 **UI Highlights:**
-- **Entry Landing (`Problem → Solution`):** Clearly presents the Round 2 problem, 3-piece MCP architecture (`Commerce API`, `Remote /mcp`, `Genie Agent`), and a highlighted glowing live chat box.
-- **3-Panel Active Genie Workspace (`#genie`):** Streaming Chat + Always-Visible Live Cart + Always-Visible MCP Tool Calls + live SSE Order Status push.
-- **46/46 Exact Recipe Photos (`frontend/public/images/dishes/`):** Every unique dish name across all 3,000 items displays its own matching locally bundled photo.
-- **All 120 Restaurants Browseable (`#explore`):** Select **`All Cities`** to browse all 120 kitchens across all 6 cities (with live city tags and exact dish IDs).
+- **Pure-White Claymorphism Entry & Workspace:** Instant Guest Sandbox (`POST /api/eval/token`), Sign in / Create account tabs (diet/city/budget/allergen pills), visible `Log out` pill, and a highlighted glowing live chat box.
+- **Claude-Style Chat + Always-Visible Right-Side `Live MCP Calling` Panel (`#genie`):** Streaming chat, 8 live tool-call pills, Claude/Cursor config JSON copy, live bag, and SSE order status push.
+- **120 Unique Restaurant Photos (`R001`–`R120`) + 46 Dish Photos:** Every kitchen across all 6 cities has its own unique cuisine-matched photo (`frontend/public/images/restaurants/`).
+- **All 120 Restaurants in 4-Column Grid (`#explore`):** Select **`All Cities`** to browse all 120 kitchens across all 6 cities (honest `Out of range` label for cross-city restaurants, exact dish IDs).
 - **Shareable Group Orders (`#group/<code>`):** Open any open restaurant → click **Group Order** → copy the link for friends to add items without signing in. Host checkout enforces all diet & allergen code guardrails (`403` for non-hosts).
-- **Smart Pick Engine (`#smart`):** Live SQL filtering funnel (`GET /api/canvas/analyze`), crisp pill controls, and explainable `0–100` score breakdown.
-- **Inference Circuit-Breaker (`backend/app/inference/router.py`):** Latest Gemini 3.x cascade (`gemini-3.8-flash` → `gemini-3.5-flash` → `gemini-3.1-flash-lite`) with 45s per-model cooldown on `429`/`503`/timeout so multi-tool turns stay fast under rate limits.
-- **Safety & Red-Team Center (`#safety`):** Live 5-attack self-test + SIEM-style JSON audit feed.
-- **Dynamic DB-driven metadata (`GET /api/meta`):** Zero hardcoded city/cuisine/allergen/count lists.
+- **Smart Pick Engine (`#smart`):** Live SQL filtering funnel (`GET /api/canvas/analyze`), circular SVG Match Score Ring, and exact additive `0–100` score breakdown.
+- **Inference Circuit-Breaker (`backend/app/inference/router.py`):** **`gemini-3-flash-preview`** primary with `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` failover and 45s per-model cooldown on `429`/`503`/timeout.
+- **Safety & Red-Team Center (`#safety`):** Live **10-attack** self-test (allergen, veg/jain diet, closed kitchen, forged ID, cross-user hijack, cart-hash tamper, >₹2,000 step-up, replay, injection shield), honest eval scorecard (`GET /api/evals/summary`), and grouped SIEM-style audit feed.
+- **Dynamic DB-driven metadata (`GET /api/meta`, cached 60s):** Zero hardcoded city/cuisine/allergen/count lists; Open-Meteo weather cached 10 min per ~10km grid.
 
 ---
 

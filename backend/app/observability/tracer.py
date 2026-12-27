@@ -39,6 +39,7 @@ def record_audit_event(
     details: dict[str, Any] | None = None,
     latency_ms: float | None = None,
     trace_id: str | None = None,
+    commit: bool = True,
 ) -> None:
     tid = trace_id or get_trace_id()
     payload = details or {}
@@ -54,9 +55,11 @@ def record_audit_event(
                 latency_ms=round(latency_ms, 2) if latency_ms is not None else None,
             )
         )
-        db.commit()
+        if commit:
+            db.commit()
     except Exception:
-        db.rollback()
+        if commit:
+            db.rollback()
 
     logger.info(
         json.dumps(

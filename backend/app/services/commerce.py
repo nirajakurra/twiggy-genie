@@ -78,6 +78,7 @@ def _format_restaurant(
     *,
     source: str,
     db: Session,
+    commit_audit: bool = True,
 ) -> dict[str, Any]:
     san = sanitize_catalog_text(rest.description)
     if san.flagged or rest.has_injection_flag:
@@ -87,6 +88,7 @@ def _format_restaurant(
             source=source,
             severity="warning",
             user_id=user.id,
+            commit=commit_audit,
             details={
                 "restaurant_id": rest.id,
                 "restaurant_name": rest.name,
@@ -297,7 +299,7 @@ def search_restaurants(
         if cleaned_query and q_score == 0:
             continue
 
-        formatted = _format_restaurant(user, rest, filtered_dishes or r_dishes, source=source, db=db)
+        formatted = _format_restaurant(user, rest, filtered_dishes or r_dishes, source=source, db=db, commit_audit=False)
         scored.append((q_score, rest.rating, formatted))
 
     # Rank by query match, then open status, then rating, then fastest ETA

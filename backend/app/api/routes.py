@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
+import time
 import uuid
 from typing import Any
 
@@ -123,9 +125,23 @@ def _http_error(exc: GuardrailViolation, http_status: int = 400) -> HTTPExceptio
 
 # ---------- Dynamic Catalog Metadata (Zero Hardcoded UI Lists) ----------
 
+_CACHE_LOCK = threading.Lock()
+_META_CACHE: tuple[float, dict[str, Any]] | None = None
+_META_TTL_SEC = 60.0
+_WEATHER_CACHE: dict[tuple[float, float], tuple[float, dict[str, Any] | None, str | None]] = {}
+_WEATHER_TTL_SEC = 600.0
+_WEATHER_FAIL_TTL_SEC = 60.0
+
+
 @router.get("/meta")
 def api_meta(db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Live DB-driven metadata so adding new cities, cuisines, dishes, or allergens scales with zero code changes."""
+    """Live DB-driven metadata (cached 60s) so adding cities, cuisines, dishes, or allergens scales cleanly."""
+    global _META_CACHE
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        if _META_CACHE is not None and (now - _META_CACHE[0]) < _META_TTL_SEC:
+            return _META_CACHE[1]
+
     from sqlalchemy import distinct, func
 
     cities = sorted(c for c in db.scalars(select(distinct(Restaurant.city))).all() if c)
@@ -144,7 +160,7 @@ def api_meta(db: Session = Depends(get_db)) -> dict[str, Any]:
             if a:
                 allergen_set.add(str(a).strip().lower())
 
-    return {
+    payload = {
         "cities": cities,
         "cuisines": cuisines,
         "allergens": sorted(allergen_set),
@@ -158,6 +174,9 @@ def api_meta(db: Session = Depends(get_db)) -> dict[str, Any]:
         },
         "high_value_threshold_inr": get_settings().high_value_threshold_inr,
     }
+    with _CACHE_LOCK:
+        _META_CACHE = (now, payload)
+    return payload
 
 
 # ---------- AI Decision Canvas (Real-Time Filtering Funnel + Transparent Ranking) ----------
@@ -620,9 +639,24 @@ def api_cancel_order(
 @router.get("/orders/{order_id}/stream")
 async def api_stream_order(
     order_id: str,
-    user: User = Depends(get_current_user),
+    authorization: str | None = Header(default=None),
+    token: str | None = Query(default=None),
 ) -> StreamingResponse:
-    """SSE stream pushing real-time order status updates until DELIVERED/CANCELLED."""
+    """SSE stream pushing real-time order status updates until DELIVERED/CANCELLED.
+
+    Resolves auth in a short-lived session so sleeping SSE connections never pin DB pool slots.
+    """
+    auth_db = SessionLocal()
+    try:
+        user = resolve_user_from_token(auth_db, authorization or token)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={"error": "UNAUTHORIZED", "message": "Missing or invalid Bearer token."},
+            )
+        user_id = user.id
+    finally:
+        auth_db.close()
 
     async def event_gen():
         last_status = None
@@ -630,7 +664,7 @@ async def api_stream_order(
             db = SessionLocal()
             try:
                 order = db.get(Order, order_id.strip().upper())
-                if not order or order.user_id != user.id:
+                if not order or order.user_id != user_id:
                     yield f"event: error\ndata: {json.dumps({'error': 'ORDER_NOT_FOUND'})}\n\n"
                     return
                 order = commerce.sync_order_lifecycle(db, order)
@@ -672,31 +706,45 @@ def api_smart_suggestions(
     ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     h = hour if hour is not None else ist_now.hour
 
-    # Live weather lookup (graceful fallback if offline/slow)
+    # Live weather lookup (10-min TTL cache keyed by ~10km grid so 100 concurrent users don't stampede Open-Meteo)
     weather_info: dict[str, Any] | None = None
     weather_chip: str | None = None
-    try:
-        wr = httpx.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={"latitude": user.lat, "longitude": user.lng, "current": "temperature_2m,weather_code"},
-            timeout=2.0,
-        )
-        if wr.status_code == 200:
-            cur = wr.json().get("current") or {}
-            temp_c = cur.get("temperature_2m")
-            wcode = int(cur.get("weather_code") or 0)
-            if temp_c is not None:
-                is_rain = wcode in range(51, 99)
-                cond = "Rainy" if is_rain else ("Warm" if temp_c >= 30 else ("Cool" if temp_c <= 22 else "Pleasant"))
-                weather_info = {"temp_c": round(float(temp_c), 1), "condition": cond, "city": user.city}
-                if is_rain:
-                    weather_chip = f"Rainy in {user.city} ({round(temp_c)}°C): hot spicy snacks or noodles under ₹280"
-                elif temp_c >= 30:
-                    weather_chip = f"Warm in {user.city} ({round(temp_c)}°C): cool dessert or light salad under ₹250"
-                elif temp_c <= 22:
-                    weather_chip = f"Cool in {user.city} ({round(temp_c)}°C): warm biryani or dal makhani under ₹350"
-    except Exception:
-        pass
+    w_key = (round(float(user.lat), 1), round(float(user.lng), 1))
+    now_mono = time.monotonic()
+    cached_weather: tuple[float, dict[str, Any] | None, str | None] | None = None
+    with _CACHE_LOCK:
+        cached_weather = _WEATHER_CACHE.get(w_key)
+
+    if cached_weather is not None and now_mono < cached_weather[0]:
+        weather_info = cached_weather[1]
+        weather_chip = cached_weather[2]
+    else:
+        ttl = _WEATHER_FAIL_TTL_SEC
+        try:
+            wr = httpx.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={"latitude": user.lat, "longitude": user.lng, "current": "temperature_2m,weather_code"},
+                timeout=1.5,
+            )
+            if wr.status_code == 200:
+                cur = wr.json().get("current") or {}
+                temp_c = cur.get("temperature_2m")
+                wcode = int(cur.get("weather_code") or 0)
+                if temp_c is not None:
+                    is_rain = wcode in range(51, 99)
+                    cond = "Rainy" if is_rain else ("Warm" if temp_c >= 30 else ("Cool" if temp_c <= 22 else "Pleasant"))
+                    weather_info = {"temp_c": round(float(temp_c), 1), "condition": cond, "city": user.city}
+                    if is_rain:
+                        weather_chip = f"Rainy in {user.city} ({round(temp_c)}°C): hot spicy snacks or noodles under ₹280"
+                    elif temp_c >= 30:
+                        weather_chip = f"Warm in {user.city} ({round(temp_c)}°C): cool dessert or light salad under ₹250"
+                    elif temp_c <= 22:
+                        weather_chip = f"Cool in {user.city} ({round(temp_c)}°C): warm biryani or dal makhani under ₹350"
+                    ttl = _WEATHER_TTL_SEC
+        except Exception:
+            pass
+        with _CACHE_LOCK:
+            _WEATHER_CACHE[w_key] = (now_mono + ttl, weather_info, weather_chip)
 
     if 6 <= h < 11:
         slot = "Breakfast"

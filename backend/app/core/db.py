@@ -20,9 +20,10 @@ def _create_engine():
     engine_kwargs: dict = {"pool_pre_ping": True}
 
     if url.startswith("sqlite"):
-        connect_args = {"check_same_thread": False}
+        connect_args = {"check_same_thread": False, "timeout": 30.0}
+        engine_kwargs.update({"pool_size": 25, "max_overflow": 75, "pool_timeout": 30})
     else:
-        engine_kwargs.update({"pool_size": 5, "max_overflow": 10, "pool_recycle": 300})
+        engine_kwargs.update({"pool_size": 20, "max_overflow": 40, "pool_timeout": 30, "pool_recycle": 300})
 
     eng = create_engine(url, connect_args=connect_args, **engine_kwargs)
 
@@ -32,6 +33,9 @@ def _create_engine():
             cursor = dbapi_conn.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA busy_timeout=30000")
+            cursor.execute("PRAGMA temp_store=MEMORY")
             cursor.close()
 
     return eng
