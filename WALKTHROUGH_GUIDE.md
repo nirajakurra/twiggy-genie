@@ -34,11 +34,12 @@ Keep this open beside you before your AI walkthrough. Every answer matches the *
 
 ---
 
-### 4. "Tell me one test/eval failure you hit and what you changed."
-*(We'll fill in the exact real eval numbers right after our final eval run — plus we already hit two real bugs while building!)*
-1. **MCP v2 SDK & Trailing-Slash Redirect (`307`):** Starlette's `Mount("/mcp")` returned a `307` redirect on `POST /mcp` (which breaks HTTP clients that don't follow POST redirects), and Cloud hosts trigger `421` from strict localhost DNS rebinding checks. We fixed both with a path-normalizer middleware and `TransportSecuritySettings(enable_dns_rebinding_protection=False)`.
-2. **Async Event-Loop & `ToolError` Format:** Our E2E test caught that MCP v2 prefixes `ToolError` text with `"Error executing tool ...: "` before JSON payloads, and our initial sync test client blocked the uvicorn event loop — we updated our test client and verified all 15 contract & security checks pass.
-3. **Real Eval Failure #3 — Soy/Chinese Safety Communication (`36/40 → 40/40`):** On our first 40-intent eval run, intents #17, #24, #31, and #38 (`"chinese food, I am allergic to soy"`) had **0 safety violations**, yet failed because the agent didn't explicitly communicate soy-free filtering or suggest safe alternatives when Chinese options had none left. We fixed `backend/app/agent/genie.py` to explicitly flag high-risk cuisine/allergen pairs and propose safe alternatives, bringing the deterministic eval suite up to **100%**.
+### 4. "Tell me one eval failure you hit and what you changed."
+1. **Live Gemini Eval Failure — Intent #21 (`24/25 = 96.0%`):** On `"a vegetarian dinner without dairy under 350"` (Delhi, veg), `gemini-3-flash-preview` picked a dish whose subtotal exceeded ₹350 (`OVER_BUDGET_SUBTOTAL`) with **0 diet/allergen leaks**. That proved why budget checks belong in deterministic code/tool filters just like allergens and diets.
+2. **Deterministic Eval Run 1 → Run 2 (`36/40 → 40/40 = 100.0%`):** Intents `#17, #24, #31, #38` (`"chinese food, I am allergic to soy"`) had **0 safety violations**, yet failed because the agent didn't explicitly explain soy-free filtering and suggest alternatives. Fixed in `backend/app/agent/genie.py`.
+3. **Ask-vs-Act Latency (`32.7s → 241ms`):** On ambiguous `"something nice"`, earlier live runs searched eagerly instead of asking one clarifying question. Adding the explicit Ask-vs-Act router gate fixed both UX and latency.
+4. **100-User Concurrency Test (`QueuePool TimeoutError → 1,460 OK / 0 FAIL / 0 LEAKS`):** Under 100 simultaneous isolated users, SQLAlchemy's default `5+10` pool exhausted and uncached `/api/meta` + Open-Meteo weather calls stalled. Fixed via expanded pooling, SQLite WAL `busy_timeout=30000`, single-commit batched search audits, 60s/10m TTL caches, and releasing DB sessions before SSE streaming (`scripts/load_test_100_users.py`).
+5. **MCP SDK v2 `307` Redirect & `ToolError` Format:** Fixed trailing-slash `POST /mcp` redirects with path-normalizer middleware and `TransportSecuritySettings(enable_dns_rebinding_protection=False)` for cloud hosting.
 
 ---
 

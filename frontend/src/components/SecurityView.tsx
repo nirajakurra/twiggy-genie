@@ -221,11 +221,11 @@ export function SecurityView() {
               return grouped.map((g, i) => (
                 <div key={i} className="clay-inset p-3.5 flex items-center justify-between gap-3 text-xs">
                   <div className="min-w-0">
-                    <div className="font-mono font-bold text-ink truncate">
+                    <div className="font-mono font-bold text-ink break-words leading-snug">
                       {g.event_type}
-                      {g.count > 1 && <span className="ml-1.5 text-[10px] font-sans font-extrabold bg-black/5 text-ink px-1.5 py-0.5 rounded-full">×{g.count}</span>}
+                      {g.count > 1 && <span className="ml-1.5 text-[10px] font-sans font-extrabold bg-black/5 text-ink px-1.5 py-0.5 rounded-full whitespace-nowrap">×{g.count}</span>}
                     </div>
-                    <div className="text-muted font-mono text-[10.5px] truncate">
+                    <div className="text-muted font-mono text-[10.5px] break-words leading-snug">
                       {g.label ? `${g.label} · ` : ''}{g.trace_id} · {g.source}
                     </div>
                   </div>

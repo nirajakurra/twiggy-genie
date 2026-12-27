@@ -669,10 +669,10 @@ export default function App() {
               </div>
 
               {/* Chat body */}
-              <div className="flex-1 overflow-y-auto soft-scroll px-5 sm:px-8 py-6">
+              <div className="flex-1 overflow-y-auto soft-scroll px-5 sm:px-8 py-4">
                 {messages.length === 0 ? (
                   /* Claude-style calm centered welcome state */
-                  <div className="max-w-xl mx-auto py-8 sm:py-12 text-center space-y-6">
+                  <div className="max-w-xl mx-auto py-3 sm:py-5 text-center space-y-4">
                     <div className="flex justify-center">
                       <div className="clay-photo w-28 h-24 overflow-hidden rotate-[-2deg]">
                         <img
@@ -725,7 +725,7 @@ export default function App() {
                       ))}
                     </div>
 
-                    <div className="pt-2 flex flex-wrap justify-center items-center gap-2 text-[11px] text-muted">
+                    <div className="pt-1 pb-4 flex flex-wrap justify-center items-center gap-2 text-[11px] text-muted">
                       <span className="font-bold text-ink/70">Things to try:</span>
                       <button
                         onClick={() => sendMessage('Order something spicy with peanuts')}

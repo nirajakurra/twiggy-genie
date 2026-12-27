@@ -272,13 +272,13 @@ export function ExploreView({ user, meta, initialRestaurantId, onClearInitial, o
                   <h3 className="font-extrabold text-base text-ink group-hover:text-swiggy-600 transition truncate">
                     {r.name}
                   </h3>
-                  <div className="text-xs text-muted flex items-center gap-1.5 truncate">
+                  <div className="text-[11.5px] text-muted flex flex-wrap items-center gap-x-1 gap-y-0.5 leading-snug">
                     {city === 'All Cities' && <><span className="font-semibold text-ink">{r.city}</span><span>·</span></>}
                     <span>{r.cuisine}</span>
                     <span>·</span>
                     <span>{priceBandLabel(r.price_band)}</span>
                     <span>·</span>
-                    <span>From ₹{r.min_dish_price}</span>
+                    <span className="whitespace-nowrap">From ₹{r.min_dish_price}</span>
                   </div>
                   <div className="text-xs text-muted truncate">
                     <span className="text-mint-600 font-semibold">{r.matching_safe_dishes} safe</span>
